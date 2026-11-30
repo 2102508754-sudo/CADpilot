@@ -11,7 +11,7 @@
   * ✅ **Jaidev's Bridge Part Complete End-to-End (Code & Mock Verified):** All 9 JSON-RPC methods (`ping`, `reset_design`, `create_sketch` w/ `polygon`, `extrude_profile`, `cut_hole` w/ `face` resolution, `apply_fillet`, `inspect_brep`, `export_cad`, `get_metrics`), centralized `units.py` (`mm`/`cm`, `deg`/`rad`, `cm²`/`mm²`, `cm³`/`mm³`), structured `errors.py` (`NoActiveDesignError`, `GeometryError`, `InvalidParamsError`, `EntityNotFoundError`), `CADPilotServer` timeout/validation guards, `MockBridgeHTTPHandler` (`join` & L-bracket support), `CADPilotClient`, and 16 bridge unit tests are complete and passing.
   * ✅ **Abhijit's Agent Core Merged:** All 5 LangGraph nodes merged and passing 11 unit tests on Mock Bridge.
   * ⚠️ **Live Fusion 360 Verification:** Fusion 360 is not installed on this machine; live `adsk` execution must be run on a machine with Fusion 360 via `scripts/install_addin.py`.
-  * 🔴 **Bibhukesh Has ZERO Code in Repo:** All his items (benchmark prompts, Streamlit UI, validation rule engine) remain outstanding.
+  * ✅ **Bibhukesh's Validation, Benchmark & UI Suite Complete (Mock Verified):** 30-prompt benchmark dataset (`benchmarks/prompts_1_15.json`, `prompts_16_30.json`, `loader.py`), modular `ValidationEngine` (`validation/rules.py` — volume, hole count, bounding box, hole center/diameter geometry, edge clearance), comparative evaluation & one-shot baseline harness (`validation/evaluation.py`), Streamlit dashboard (`ui/app.py`, `ui/wireframe.py`), and 38 benchmark/validation/UI/error-injection/integration tests are complete and passing.
 * **Team & Ownership:**
   * **Jaidev Basandrai (Fusion Bridge):** Autodesk Fusion 360 Add-in, `adsk` tool wrappers, main-thread `CustomEvent` synchronization, unit translation, mock bridge server, CAD export.
   * **Abhijit Saha (Agent Core - MERGED):** LangGraph state machine, Natural Language Spec Extractor, Feasibility Checker, CAD Sequence Planner, Tool Execution Node, closed-loop self-correction reasoning.
@@ -82,11 +82,29 @@
 ├── mock/
 │   ├── mock_bridge.py          # Standalone HTTP JSON-RPC server with simulated CAD state
 │   └── canned_responses.py     # Geometry fixtures for NEMA 17, L-brackets, etc.
+├── benchmarks/                   # [MERGED] 30-Prompt Benchmark Dataset (Bibhukesh Medhi)
+│   ├── loader.py                 # Prompt loading, filtering & schema validation
+│   ├── prompts_1_15.json         # Prompts 1-15 (mounting plates, flanges, L-brackets pt 1)
+│   └── prompts_16_30.json        # Prompts 16-30 (L-brackets pt 2, standoffs, stress cases)
+├── validation/                   # [MERGED] Validation & Evaluation Harness (Bibhukesh Medhi)
+│   ├── rules.py                  # Volume, hole count/geometry, bbox, edge clearance rules
+│   ├── benchmark_runner.py       # End-to-end agent + ValidationEngine runner
+│   └── evaluation.py             # Error taxonomy, one-shot baseline & comparative eval CLI
+├── ui/                           # [MERGED] Streamlit Benchmark Console (Bibhukesh Medhi)
+│   ├── app.py                    # Interactive dashboard (`streamlit run ui/app.py`)
+│   └── wireframe.py              # SVG wireframe preview & table formatting helpers
 ├── client/
 │   └── test_client.py          # CADPilotClient library & CLI (with automatic mock fallback)
 ├── tests/
-│   ├── test_agent.py           # 11 unit tests for Agent Core (spec, feasibility, planner, reflection)
-│   └── test_mock_bridge.py     # 10 direct unit tests verifying contract compliance
+│   ├── test_agent.py           # 11 unit tests for Agent Core
+│   ├── test_benchmarks.py      # 6 tests for 30-prompt dataset & spec alignment
+│   ├── test_error_injection.py # 5 error-injection, taxonomy & baseline tests
+│   ├── test_fillet_export_integration.py # 9 fillet & export integration tests
+│   ├── test_mock_bridge.py     # 16 direct unit tests verifying contract compliance
+│   ├── test_nema17_integration.py # 3 full NEMA 17 end-to-end integration tests
+│   ├── test_ui_helpers.py      # 5 Streamlit UI wireframe & syntax tests
+│   └── test_validation.py      # 10 ValidationEngine & benchmark runner tests
+├── requirements.txt            # UI dependencies (`streamlit>=1.32.0`)
 └── scripts/
     └── install_addin.py        # Symlinks `addin/` into Autodesk Fusion's AddIns folder
 ```
@@ -150,8 +168,14 @@ All endpoints accept HTTP POST `http://127.0.0.1:9090/` with payload `{"jsonrpc"
 ## 6. Development & Testing Commands
 
 ```bash
-# 1. Run all 27 automated unit tests (Bridge + Agent Core, runs in <0.1s)
+# 1. Run all 65 automated unit & integration tests
 python3 -m unittest discover -s tests -v
+
+# 2. Run the Streamlit Benchmark & Validation Console
+streamlit run ui/app.py
+
+# 3. Run the comparative evaluation harness (CADPilot Closed-Loop vs One-Shot Baseline)
+python3 -m validation.evaluation --url mock
 
 # 2. Run the Autonomous CADPilot Agent (on Mock Bridge or live Fusion)
 python3 -m agent.agent --url mock
@@ -177,14 +201,8 @@ python3 scripts/install_addin.py
 1. **Abhijit Saha (Agent Core):**
    * Code is merged into `agent/`.
    * Directly uses `client.CADPilotClient(endpoint_url=...)` inside `agent/nodes/executor.py`.
-2. **Bibhukesh Medhi (Reflection, Benchmark & UI):**
-   * Can invoke the complete agent pipeline in Python:
-     ```python
-     from agent.agent import CADPilotAgent
-     agent = CADPilotAgent(endpoint_url="mock") # or "http://127.0.0.1:9090/"
-     final_state = agent.run("Create a 42.3mm NEMA 17 plate...")
-     # Access intermediate B-Rep inspection data:
-     brep_data = final_state.get("final_output", {}).get("brep_inspection")
-     ```
-   * Can wrap `CADPilotAgent` inside a Streamlit UI runner.
-   * Can evaluate the 30-prompt dataset by iterating prompts through `agent.run(prompt)` and recording `final_state['retry_count']`, `final_state['status']`, and `final_state['final_output']`.
+2. **Bibhukesh Medhi (Validation, Benchmark & UI - MERGED):**
+   * `benchmarks/` provides 30 structured engineering prompts (`BM-001`–`BM-030`) with `expected_outcome` ground truth.
+   * `validation/rules.py` exposes `ValidationEngine` (volume, hole count, bounding box, hole center/diameter geometry, edge clearance).
+   * `validation/benchmark_runner.py` & `validation/evaluation.py` wrap `CADPilotAgent` and one-shot baseline runs, track retry budgets ($\le 3$) and error taxonomy, and query `get_metrics()`.
+   * `ui/app.py` provides the interactive Streamlit dashboard with SVG wireframe preview, step-by-step progress monitor, reflection/retry logs, and baseline comparison.
