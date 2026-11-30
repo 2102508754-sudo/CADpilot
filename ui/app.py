@@ -32,9 +32,11 @@ from ui.wireframe import (
     format_prompt_label,
 )
 from validation import (
+    categorize_error,
     check_bridge_health,
     run_benchmark_prompt,
     run_benchmark_suite,
+    run_comparative_evaluation,
 )
 
 
@@ -45,6 +47,8 @@ def _init_session_state() -> None:
         st.session_state["latest_result"] = None
     if "batch_summary" not in st.session_state:
         st.session_state["batch_summary"] = None
+    if "comparison_summary" not in st.session_state:
+        st.session_state["comparison_summary"] = None
 
 
 def main() -> None:
@@ -175,12 +179,14 @@ def main() -> None:
 
     # 4. CAD Generation Execution Interface
     st.divider()
-    exec_col1, exec_col2, exec_col3 = st.columns([2, 2, 3])
+    exec_col1, exec_col2, exec_col3, exec_col4 = st.columns([2, 2, 2, 2])
     with exec_col1:
         run_single_clicked = st.button("Run Selected Prompt", type="primary", use_container_width=True)
     with exec_col2:
         run_batch_clicked = st.button("Run All Ready Benchmarks (15)", use_container_width=True)
     with exec_col3:
+        run_compare_clicked = st.button("Compare vs One-Shot Baseline", use_container_width=True)
+    with exec_col4:
         force_pending = st.checkbox(
             "Force execute Phase 5 pending prompts",
             value=False,
@@ -218,6 +224,10 @@ def main() -> None:
         if batch_out["results"]:
             st.session_state["latest_result"] = batch_out["results"][0]
 
+    if run_compare_clicked:
+        with st.spinner(f"Running CADPilot Agent vs One-Shot Baseline on '{bridge_mode}'..."):
+            st.session_state["comparison_summary"] = run_comparative_evaluation(endpoint_url=bridge_mode)
+
     # 5. Execution Status & 6. Validation Results
     latest = st.session_state.get("latest_result")
     if latest:
@@ -233,8 +243,13 @@ def main() -> None:
         if latest.get("notes"):
             st.warning(latest["notes"])
 
-        tab_status, tab_validation, tab_raw = st.tabs(
-            ["Step-by-Step Progress Monitor", "Validation Rule Report", "Raw B-Rep & Export"]
+        tab_status, tab_validation, tab_reflection, tab_raw = st.tabs(
+            [
+                "Step-by-Step Progress Monitor",
+                "Validation Rule Report",
+                "Reflection & Retry Logs",
+                "Raw B-Rep & Export",
+            ]
         )
 
         with tab_status:
@@ -264,6 +279,35 @@ def main() -> None:
                 for w in v_rep["warnings"]:
                     st.warning(w)
 
+        with tab_reflection:
+            agent_state = latest.get("agent_state", {})
+            refl = agent_state.get("reflection", {})
+            feas = agent_state.get("feasibility", {})
+            r1, r2, r3 = st.columns(3)
+            r1.metric("Retry Count", f"{refl.get('retry_count', 0)} / {refl.get('max_retries', 3)}")
+            r2.metric("Last Error Tool", refl.get("last_error_tool") or "None")
+            err_cat = (
+                categorize_error(
+                    refl.get("last_error_message") or agent_state.get("error"),
+                    refl.get("last_error_code"),
+                    refl.get("last_error_tool"),
+                )
+                if (refl.get("last_error_message") or agent_state.get("error"))
+                else "NONE"
+            )
+            r3.metric("Error Category", err_cat)
+
+            if feas.get("errors"):
+                st.error("Pre-Flight Feasibility Violations: " + "; ".join(feas["errors"]))
+            if feas.get("remediation_hints"):
+                st.info("Remediation Hints: " + "; ".join(feas["remediation_hints"]))
+            if refl.get("last_error_hint"):
+                st.info(f"Bridge Error Hint: {refl['last_error_hint']}")
+            if refl.get("history"):
+                st.json(refl["history"])
+            elif not feas.get("errors") and not refl.get("last_error_message"):
+                st.success("Completed cleanly with zero reflection retries needed.")
+
         with tab_raw:
             final_out = latest.get("agent_state", {}).get("final_output", {})
             st.json(final_out or {"info": "No final_output generated."})
@@ -278,6 +322,33 @@ def main() -> None:
         b2.metric("Passed", batch_summary["passed_count"])
         b3.metric("Pass Rate", f"{batch_summary['pass_rate_pct']}%")
         b4.metric("Total Retries", batch_summary["total_retries"])
+
+    comp_summary = st.session_state.get("comparison_summary")
+    if comp_summary:
+        st.divider()
+        st.subheader("CADPilot Closed-Loop Agent vs One-Shot Baseline")
+        ag = comp_summary["cadpilot_agent"]
+        bl = comp_summary["oneshot_baseline"]
+        st.table(
+            [
+                {
+                    "Pipeline": "CADPilot (Closed-Loop)",
+                    "Executed": ag["executed_count"],
+                    "Validation Pass": ag["validation_pass_count"],
+                    "Pass Rate (%)": ag["validation_pass_rate_pct"],
+                    "Total Retries": ag["total_retries"],
+                    "Avg Time (s)": ag["avg_duration_s"],
+                },
+                {
+                    "Pipeline": "One-Shot Baseline",
+                    "Executed": bl["executed_count"],
+                    "Validation Pass": bl["validation_pass_count"],
+                    "Pass Rate (%)": bl["validation_pass_rate_pct"],
+                    "Total Retries": bl["total_retries"],
+                    "Avg Time (s)": bl["avg_duration_s"],
+                },
+            ]
+        )
 
     history = st.session_state.get("run_history", [])
     if history:

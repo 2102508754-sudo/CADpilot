@@ -15,6 +15,9 @@ from typing import Any, Dict, List, Optional, Sequence
 DEFAULT_FLOAT_ABS_TOL_MM3 = 1e-3
 DEFAULT_VOLUME_TOLERANCE_PCT = 2.0
 DEFAULT_BBOX_TOLERANCE_MM = 0.5
+DEFAULT_HOLE_POS_TOLERANCE_MM = 0.5
+DEFAULT_HOLE_DIAM_TOLERANCE_MM = 0.2
+DEFAULT_MIN_EDGE_CLEARANCE_MM = 1.0
 
 
 @dataclass
@@ -401,6 +404,135 @@ def validate_bounding_box(
     )
 
 
+def validate_hole_geometries(
+    cylindrical_features: Optional[List[Dict[str, Any]]],
+    expected_holes: Optional[List[Dict[str, Any]]],
+    pos_tolerance_mm: float = DEFAULT_HOLE_POS_TOLERANCE_MM,
+    diam_tolerance_mm: float = DEFAULT_HOLE_DIAM_TOLERANCE_MM,
+) -> RuleResult:
+    """Verify each expected hole's [x, y] center and diameter against `cylindrical_features`."""
+    if not expected_holes:
+        return RuleResult(
+            rule_name="hole_geometry_validation",
+            passed=True,
+            message="No explicit hole coordinates specified; geometry check skipped.",
+            expected=[],
+            actual=len(cylindrical_features or []),
+        )
+
+    actual_features = [c for c in (cylindrical_features or []) if isinstance(c, dict)]
+    if not actual_features:
+        return RuleResult(
+            rule_name="hole_geometry_validation",
+            passed=False,
+            message=f"Expected {len(expected_holes)} hole(s) but no cylindrical features were detected.",
+            expected=len(expected_holes),
+            actual=0,
+        )
+
+    used_indices = set()
+    unmatched: List[str] = []
+    matched_count = 0
+
+    for idx, exp_h in enumerate(expected_holes, 1):
+        exp_pos = exp_h.get("position_mm") or exp_h.get("position") or [0.0, 0.0]
+        exp_diam = float(exp_h.get("diameter_mm") or exp_h.get("diameter") or 0.0)
+        ex, ey = float(exp_pos[0]), float(exp_pos[1])
+
+        best_idx = None
+        best_dist = float("inf")
+        for a_idx, feat in enumerate(actual_features):
+            if a_idx in used_indices:
+                continue
+            origin = feat.get("origin_mm") or [0.0, 0.0, 0.0]
+            ax, ay = float(origin[0]), float(origin[1])
+            ad = float(feat.get("diameter_mm", 0.0))
+            dist = math.hypot(ax - ex, ay - ey)
+            if dist <= pos_tolerance_mm + 1e-9 and abs(ad - exp_diam) <= diam_tolerance_mm + 1e-9:
+                if dist < best_dist:
+                    best_dist = dist
+                    best_idx = a_idx
+
+        if best_idx is not None:
+            used_indices.add(best_idx)
+            matched_count += 1
+        else:
+            unmatched.append(f"Hole #{idx} (dia={exp_diam:.2f}mm at [{ex:.2f}, {ey:.2f}])")
+
+    passed = len(unmatched) == 0
+    details = {
+        "expected_checked": len(expected_holes),
+        "matched_count": matched_count,
+        "unmatched": unmatched,
+        "pos_tolerance_mm": pos_tolerance_mm,
+        "diam_tolerance_mm": diam_tolerance_mm,
+    }
+    msg = (
+        f"Hole geometry check passed: all {matched_count} specified hole(s) matched center & diameter."
+        if passed
+        else f"Hole geometry mismatch: {len(unmatched)} hole(s) missing or out of tolerance: {', '.join(unmatched)}"
+    )
+    return RuleResult(
+        rule_name="hole_geometry_validation",
+        passed=passed,
+        message=msg,
+        expected=len(expected_holes),
+        actual=matched_count,
+        details=details,
+    )
+
+
+def validate_edge_clearance(
+    cylindrical_features: Optional[List[Dict[str, Any]]],
+    bounding_box_dims_mm: Optional[Sequence[float]],
+    shape_type: str = "rectangle",
+    min_clearance_mm: float = DEFAULT_MIN_EDGE_CLEARANCE_MM,
+) -> RuleResult:
+    """Check that all detected holes maintain minimum wall clearance from outer bounds."""
+    actual_features = [c for c in (cylindrical_features or []) if isinstance(c, dict)]
+    if not actual_features or not bounding_box_dims_mm or len(bounding_box_dims_mm) < 2:
+        return RuleResult(
+            rule_name="edge_clearance_validation",
+            passed=True,
+            message="No holes or bounding box available for edge clearance check.",
+        )
+
+    half_x = float(bounding_box_dims_mm[0]) / 2.0
+    half_y = float(bounding_box_dims_mm[1]) / 2.0
+    outer_r = min(half_x, half_y)
+
+    violations: List[str] = []
+    min_observed = float("inf")
+
+    for idx, feat in enumerate(actual_features, 1):
+        origin = feat.get("origin_mm") or [0.0, 0.0, 0.0]
+        r = float(feat.get("diameter_mm", 0.0)) / 2.0
+        hx, hy = float(origin[0]), float(origin[1])
+
+        if shape_type == "circle":
+            clearance = outer_r - (math.hypot(hx, hy) + r)
+        else:
+            clearance = min(half_x - (abs(hx) + r), half_y - (abs(hy) + r))
+
+        min_observed = min(min_observed, clearance)
+        if clearance < min_clearance_mm - 1e-9:
+            violations.append(f"Hole #{idx} clearance {clearance:.2f}mm < {min_clearance_mm:.2f}mm")
+
+    passed = len(violations) == 0
+    return RuleResult(
+        rule_name="edge_clearance_validation",
+        passed=passed,
+        message=(
+            f"Edge clearance check passed (min margin {min_observed:.2f}mm >= {min_clearance_mm:.2f}mm)."
+            if passed
+            else f"Edge clearance violation: {'; '.join(violations)}"
+        ),
+        expected=f">= {min_clearance_mm:.2f}mm",
+        actual=round(min_observed, 3) if math.isfinite(min_observed) else None,
+        details={"violations": violations, "min_clearance_mm": min_clearance_mm},
+    )
+
+
 class ValidationEngine:
     """Orchestrates modular geometric validation rules on `inspect_brep` outputs."""
 
@@ -417,8 +549,10 @@ class ValidationEngine:
         brep_result: Optional[Dict[str, Any]],
         expected_outcome: Dict[str, Any],
         check_bounding_box: bool = True,
+        check_hole_geometries: bool = True,
+        check_edge_clearance: bool = True,
     ) -> ValidationReport:
-        """Evaluate volume, hole count, and optional bounding box rules against `brep_result`."""
+        """Evaluate volume, hole count, bounding box, hole geometry, and clearance rules."""
         geom = extract_geometry_from_brep(brep_result)
         errors: List[str] = []
         warnings: List[str] = []
@@ -476,6 +610,28 @@ class ValidationEngine:
             rules.append(bbox_rule)
             if not bbox_rule.passed:
                 errors.append(bbox_rule.message)
+
+        # 4. Hole Geometry Validation (center coordinates & diameters)
+        exp_hole_specs = expected_outcome.get("holes")
+        if check_hole_geometries and exp_hole_specs:
+            hole_geom_rule = validate_hole_geometries(
+                cylindrical_features=geom.cylindrical_features,
+                expected_holes=exp_hole_specs,
+            )
+            rules.append(hole_geom_rule)
+            if not hole_geom_rule.passed:
+                errors.append(hole_geom_rule.message)
+
+        # 5. Edge Clearance Validation
+        if check_edge_clearance and geom.cylindrical_features and geom.bounding_box_dimensions_mm:
+            clearance_rule = validate_edge_clearance(
+                cylindrical_features=geom.cylindrical_features,
+                bounding_box_dims_mm=geom.bounding_box_dimensions_mm,
+                shape_type=str(expected_outcome.get("shape_type", "rectangle")),
+            )
+            rules.append(clearance_rule)
+            if not clearance_rule.passed:
+                errors.append(clearance_rule.message)
 
         all_passed = all(r.passed for r in rules)
         return ValidationReport(

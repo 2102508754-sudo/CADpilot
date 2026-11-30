@@ -10,19 +10,19 @@ The **Fusion Bridge** is the execution engine for CADPilot. It connects an AI ag
 |---|---|---|---|
 | ✅ | **Phase 0** | Nov 3–5 | Environment setup, Add-In skeleton, stdlib HTTP transport |
 | ✅ | **Phase 1** | Nov 4–8 | Main-thread `CustomEvent` dispatch, JSON-RPC contract, mock bridge |
-| 🟡 | **Phase 2** | Nov 8–15 | Bridge tools (`sketch` w/ `polygon`, `extrude`, `cut_hole`, `fillet`, `export`, `inspect_brep`, `get_metrics`) **complete on Bridge & Mock**; live Fusion run & Bibhukesh UI pending |
-| 🟡 | **Phase 3** | Nov 13–17 | Bridge error hierarchy (`NoActiveDesignError`, `InvalidParamsError`, `GeometryError`), timeout guards, `reset_design` recovery & Agent reflection **complete**; live `adsk` run & Bibhukesh suite pending |
+| 🟡 | **Phase 2** | Nov 8–15 | Bridge tools (`sketch` w/ `polygon`, `extrude`, `cut_hole`, `fillet`, `export`, `inspect_brep`, `get_metrics`), Validation Engine & Streamlit UI **complete on Mock**; live Fusion run pending |
+| 🟡 | **Phase 3** | Nov 13–17 | Bridge error hierarchy, timeout guards, `reset_design` recovery, Agent reflection & Bibhukesh error-injection suite **complete**; live `adsk` run pending |
 | ⬜ | **Phase 4** | Nov 15–20 | Live Fusion 360 Add-In session & NEMA 17 end-to-end run |
-| 🟡 | **Phase 5** | Nov 18–24 | Bridge L-bracket (`polygon` + `join`), gusset & standoff support **complete**; Agent recipes & Bibhukesh batch eval pending |
-| ⬜ | **Phase 6** | Nov 20–25 | 30-prompt evaluation & one-shot baseline (with Bibhukesh) |
+| 🟡 | **Phase 5** | Nov 18–24 | Bridge L-bracket (`polygon` + `join`), gusset & standoff support + 30-prompt dataset **complete**; Agent L-bracket/standoff recipes pending |
+| 🟡 | **Phase 6** | Nov 20–25 | Evaluation harness & one-shot baseline comparison **complete on Mock**; live Fusion batch eval pending |
 | ⬜ | **Phase 7** | Nov 25–27 | Code freeze, report, viva prep |
 
 ---
 
 ## 🗓️ Distributed Day-Wise Schedule (Nov 3 – Nov 27)
 
-> [!CAUTION]
-> **Status as of Nov 11:** Jaidev (Bridge) and Abhijit (Agent Core) are **ahead of schedule** — all code for Phases 0–2 is written and tested on mock. However, **Bibhukesh has ZERO code in the repo**. All his Phase 0–2 items (benchmark prompts, Streamlit UI, validation engine) are outstanding. Nov 12–13 are designated as catch-up days. If Bibhukesh does not deliver by Nov 14, Phases 5–6 evaluation is at risk.
+> [!NOTE]
+> **Status Update:** Jaidev (Bridge), Abhijit (Agent Core), and Bibhukesh (Benchmarks, Validation Rule Engine, Error-Injection & Integration Tests, Comparative Evaluation Harness, and Streamlit UI) have completed their Mock-verified components. Remaining work is live Autodesk Fusion 360 (`adsk`) validation, Phase 5 Agent recipes for L-brackets/standoffs, and final submission packaging.
 
 ### 👥 Team Ownership Breakdown
 * **Jaidev Basandrai (Fusion Bridge):** Fusion Add-in, stdlib HTTP JSON-RPC server, main-thread synchronization (`CustomEvent`), unit isolation (`units.py`), structured error wrapping (`errors.py`), mock bridge server, live Fusion tool implementations, CAD export.
@@ -38,12 +38,12 @@ The **Fusion Bridge** is the execution engine for CADPilot. It connects an AI ag
 
 | Date | Lead | Jaidev Basandrai (Bridge) | Abhijit Saha (Agent Core) | Bibhukesh Medhi (Validation & UI) | Milestone |
 |---|---|---|---|---|---|
-| **Nov 3** | All | - [x] Verify Fusion environment, create Add-in skeleton, test palette logging, select stdlib HTTP transport. | - [x] Set up LangGraph environment, define initial Agent State schema (`CADState`, `TaskSpec`). | - [ ] Survey mechanical spec formats, define B-Rep verification criteria and tolerance thresholds. | - [ ] Add-in skeleton boots cleanly |
-| **Nov 4** | All | - [x] Design daemon HTTP server thread and `CustomEvent` main-thread synchronization model. | - [x] Draft prompt templates for Natural Language Spec Extractor (dimensions, hole patterns, fillets). | - [ ] Specify `inspect_brep` schema with Jaidev (volume, bounding boxes, cylindrical hole features). | - [ ] Architecture agreement |
-| **Nov 5** | All | - [x] Define shared JSON-RPC 2.0 contract (`docs/JSON_RPC_CONTRACT.md`); implement `ping` and `reset_design`. | - [x] Implement LangGraph Node 1: Spec Extractor (parsing natural language into structured geometric constraints). | - [ ] Build ground-truth validation criteria (volume tolerance %, hole center coordinates). | - [ ] Contract published |
-| **Nov 6** | Jaidev + Abhijit | - [x] Implement centralized `units.py` (cm $\leftrightarrow$ mm) and `errors.py` structured error hierarchy. | - [x] Implement LangGraph Node 2: Feasibility Pre-Flight Checker (detecting geometric contradictions). | - [ ] Draft first 10 prompts of the benchmark dataset (flat mounting plates: NEMA 17, Raspberry Pi, etc.). | - [ ] Feasibility checks active |
-| **Nov 7** | Jaidev + Abhijit | - [x] Build stateful `mock_bridge.py` (simulating sketches, bodies, holes, fillets, and bounding boxes). | - [x] Implement LangGraph Node 3: CAD Sequence Planner (generating ordered tool calls). | - [ ] Build standalone verification rule engine for bounding box and hole count assertions. | - [ ] Mock engine functional |
-| **Nov 8** | Jaidev + Abhijit | - [x] Release & validate Mock Bridge and test client CLI (`client/test_client.py`). Deliver to team. | - [x] Wire LangGraph Tool Execution Node to call `CADPilotClient` pointing to Mock Bridge. | - [ ] Connect validation harness to Mock Bridge's `inspect_brep` output; verify metric calculations. | - [ ] 🎯 **Mock Bridge Released** |
+| **Nov 3** | All | - [x] Verify Fusion environment, create Add-in skeleton, test palette logging, select stdlib HTTP transport. | - [x] Set up LangGraph environment, define initial Agent State schema (`CADState`, `TaskSpec`). | - [x] Survey mechanical spec formats, define B-Rep verification criteria and tolerance thresholds (`validation/rules.py`). | - [x] Add-in skeleton boots cleanly |
+| **Nov 4** | All | - [x] Design daemon HTTP server thread and `CustomEvent` main-thread synchronization model. | - [x] Draft prompt templates for Natural Language Spec Extractor (dimensions, hole patterns, fillets). | - [x] Specify `inspect_brep` schema with Jaidev (volume, bounding boxes, cylindrical hole features). | - [x] Architecture agreement |
+| **Nov 5** | All | - [x] Define shared JSON-RPC 2.0 contract (`docs/JSON_RPC_CONTRACT.md`); implement `ping` and `reset_design`. | - [x] Implement LangGraph Node 1: Spec Extractor (parsing natural language into structured geometric constraints). | - [x] Build ground-truth validation criteria (volume tolerance %, hole center coordinates, diameters, edge clearance). | - [x] Contract published |
+| **Nov 6** | Jaidev + Abhijit | - [x] Implement centralized `units.py` (cm $\leftrightarrow$ mm) and `errors.py` structured error hierarchy. | - [x] Implement LangGraph Node 2: Feasibility Pre-Flight Checker (detecting geometric contradictions). | - [x] Draft first 10 prompts of the benchmark dataset (`benchmarks/prompts_1_15.json`). | - [x] Feasibility checks active |
+| **Nov 7** | Jaidev + Abhijit | - [x] Build stateful `mock_bridge.py` (simulating sketches, bodies, holes, fillets, and bounding boxes). | - [x] Implement LangGraph Node 3: CAD Sequence Planner (generating ordered tool calls). | - [x] Build standalone verification rule engine for bounding box, volume, and hole assertions (`validation/rules.py`). | - [x] Mock engine functional |
+| **Nov 8** | Jaidev + Abhijit | - [x] Release & validate Mock Bridge and test client CLI (`client/test_client.py`). Deliver to team. | - [x] Wire LangGraph Tool Execution Node to call `CADPilotClient` pointing to Mock Bridge. | - [x] Connect validation harness to Mock Bridge's `inspect_brep` output; verify metric calculations (`validation/benchmark_runner.py`). | - [x] 🎯 **Mock Bridge Released** |
 
 ---
 
@@ -54,12 +54,12 @@ The **Fusion Bridge** is the execution engine for CADPilot. It connects an AI ag
 
 | Date | Lead | Jaidev Basandrai (Bridge) | Abhijit Saha (Agent Core) | Bibhukesh Medhi (Validation & UI) | Milestone |
 |---|---|---|---|---|---|
-| **Nov 9** | Jaidev + Abhijit | - [x] Implement native `create_sketch` in Fusion (rectangles, circles, plane selection) and verify profile output. | - [x] Implement agent observation parser (storing sketch IDs and profile tokens into LangGraph state). | - [ ] Build Streamlit UI wireframe (prompt input, step-by-step progress monitor, 3D placeholder). | - [ ] `create_sketch` tested |
-| **Nov 10** | Jaidev + Abhijit | - [x] Implement native `extrude_profile` (distance, new_body vs cut vs join) and bounding box updates. | - [x] Wire basic end-to-end loop (Prompt $\rightarrow$ Spec $\rightarrow$ Plan $\rightarrow$ Sketch $\rightarrow$ Extrude) on Mock Bridge. | - [ ] Draft benchmark prompts 11–20 (90-degree L-brackets with gussets & fillets). | - [ ] Base solid generation works |
-| **Nov 11** | Jaidev + Abhijit | - [x] Implement native `cut_hole` (planar face selection, circular cut extrusions, through/blind depths). | - [x] Add multi-hole pattern planner (linear arrays, pitch-circle diameters, symmetric bolt patterns). | - [ ] Implement `inspect_brep` cylindrical feature analyzer (extracting hole radii, origins, and axes). | - [ ] Hole patterns functional |
-| **Nov 12** | **Bibhukesh** | - [x] Implemented `apply_fillet` (`all_vertical_edges`, `all_horizontal_edges`, `all_edges`, token lists) + `NoActiveDesignError` guards. | - [x] ~~Update state schema~~ (already done in merged PR). **Help Bibhukesh onboard.** | - [ ] **🔴 CATCH-UP DAY 1:** Draft first 15 benchmark prompts + build Streamlit UI wireframe. | - [ ] Bibhukesh catches up |
-| **Nov 13** | **Bibhukesh** | - [x] Implemented `export_cad` (`BridgeError` propagation fix) + `get_metrics` telemetry + validation tests. | - [x] ~~Add Export Node~~ (already done). **Write agent integration test for full NEMA 17 on mock.** | - [ ] **🔴 CATCH-UP DAY 2:** Complete prompts 16–30 + implement validation rule engine (volume, hole count checks). | - [ ] Benchmark prompts ready |
-| **Nov 14** | **Jaidev** | - [x] Implemented `inspect_brep`, centralized `area_cm2_to_mm2`/`vol_cm3_to_mm3` in `units.py`, and verified all tools + client CLI. | - [x] Full Happy Path loop on Mock Bridge for NEMA 17 plate sequence end-to-end. | - [ ] Connect validation harness to Mock Bridge `inspect_brep` output; verify metric calculations. | - [ ] 🎯 **Full Tool Suite Scaffolded** |
+| **Nov 9** | Jaidev + Abhijit | - [x] Implement native `create_sketch` in Fusion (rectangles, circles, plane selection) and verify profile output. | - [x] Implement agent observation parser (storing sketch IDs and profile tokens into LangGraph state). | - [x] Build Streamlit UI wireframe (`ui/app.py`, `ui/wireframe.py`: prompt input, progress monitor, SVG wireframe placeholder). | - [x] `create_sketch` tested |
+| **Nov 10** | Jaidev + Abhijit | - [x] Implement native `extrude_profile` (distance, new_body vs cut vs join) and bounding box updates. | - [x] Wire basic end-to-end loop (Prompt $\rightarrow$ Spec $\rightarrow$ Plan $\rightarrow$ Sketch $\rightarrow$ Extrude) on Mock Bridge. | - [x] Draft benchmark prompts 11–20 (90-degree L-brackets with gussets & fillets). | - [x] Base solid generation works |
+| **Nov 11** | Jaidev + Abhijit | - [x] Implement native `cut_hole` (planar face selection, circular cut extrusions, through/blind depths). | - [x] Add multi-hole pattern planner (linear arrays, pitch-circle diameters, symmetric bolt patterns). | - [x] Implement cylindrical feature analyzer (`validate_hole_geometries`, `validate_edge_clearance`). | - [x] Hole patterns functional |
+| **Nov 12** | **Bibhukesh** | - [x] Implemented `apply_fillet` (`all_vertical_edges`, `all_horizontal_edges`, `all_edges`, token lists) + `NoActiveDesignError` guards. | - [x] ~~Update state schema~~ (already done in merged PR). **Help Bibhukesh onboard.** | - [x] **CATCH-UP DAY 1:** Drafted first 15 benchmark prompts + built Streamlit UI wireframe. | - [x] Bibhukesh catches up |
+| **Nov 13** | **Bibhukesh** | - [x] Implemented `export_cad` (`BridgeError` propagation fix) + `get_metrics` telemetry + validation tests. | - [x] ~~Add Export Node~~ (already done). **Agent integration test for full NEMA 17 on mock (`tests/test_nema17_integration.py`).** | - [x] **CATCH-UP DAY 2:** Completed prompts 16–30 + implemented validation rule engine + fillet/export integration tests. | - [x] Benchmark prompts ready |
+| **Nov 14** | **Jaidev** | - [x] Implemented `inspect_brep`, centralized `area_cm2_to_mm2`/`vol_cm3_to_mm3` in `units.py`, and verified all tools + client CLI. | - [x] Full Happy Path loop on Mock Bridge for NEMA 17 plate sequence end-to-end. | - [x] Connected validation harness to Mock Bridge `inspect_brep` output; verified metric calculations. | - [x] 🎯 **Full Tool Suite Scaffolded** |
 
 ---
 
@@ -70,9 +70,9 @@ The **Fusion Bridge** is the execution engine for CADPilot. It connects an AI ag
 
 | Date | Lead | Jaidev Basandrai (Bridge) | Abhijit Saha (Agent Core) | Bibhukesh Medhi (Validation & UI) | Milestone |
 |---|---|---|---|---|---|
-| **Nov 15** | **Jaidev** | - [x] Wrapped `adsk` exceptions (`NoActiveDesignError`, `GeometryError`, `InvalidParamsError`, `EntityNotFoundError`) with actionable `data.hint` fields. | - [x] ~~Implement Reflection Node~~ (already in `reflection.py`). **Tune self-correction heuristics on mock failures.** | - [ ] Implement retry counter tracking ($\le 3$ attempts) and error taxonomy categorization in evaluation harness. | - [ ] Structured hints active |
-| **Nov 16** | **Jaidev** | - [x] Hardened `reset_design` fallback (features, bodies, sketches) + verified 30s main-thread timeout guard (`OPERATION_TIMEOUT` `-32001`) & `allow_reuse_address`. | - [ ] Add parameter-level self-correction heuristics (e.g. automatically decrementing fillet radius on error). | - [ ] Build test suite for deliberate error injection (oversized fillets, out-of-bounds hole coordinates). | - [ ] Fault recovery verified |
-| **Nov 17** | **Abhijit** | - [x] Verified bridge robustness against malformed JSON-RPC payloads, out-of-bounds holes, invalid exports, and immediate post-failure `reset_design` (`tests/test_mock_bridge.py`). | - [ ] Verify LangGraph autonomous recovery (agent corrects bad fillet on 2nd attempt without user input). | - [ ] Integrate reflection logs and live retry status into the Streamlit UI dashboard. | - [ ] 🎯 **Self-Correction Working** |
+| **Nov 15** | **Jaidev** | - [x] Wrapped `adsk` exceptions (`NoActiveDesignError`, `GeometryError`, `InvalidParamsError`, `EntityNotFoundError`) with actionable `data.hint` fields. | - [x] ~~Implement Reflection Node~~ (already in `reflection.py`). **Tune self-correction heuristics on mock failures.** | - [x] Implemented retry counter tracking ($\le 3$ attempts) and error taxonomy categorization (`validation/evaluation.py`). | - [x] Structured hints active |
+| **Nov 16** | **Jaidev** | - [x] Hardened `reset_design` fallback (features, bodies, sketches) + verified 30s main-thread timeout guard (`OPERATION_TIMEOUT` `-32001`) & `allow_reuse_address`. | - [ ] Add parameter-level self-correction heuristics (e.g. automatically decrementing fillet radius on error). | - [x] Built deliberate error-injection test suite (`tests/test_error_injection.py`). | - [x] Fault recovery verified |
+| **Nov 17** | **Abhijit** | - [x] Verified bridge robustness against malformed JSON-RPC payloads, out-of-bounds holes, invalid exports, and immediate post-failure `reset_design` (`tests/test_mock_bridge.py`). | - [ ] Verify LangGraph autonomous recovery (agent corrects bad fillet on 2nd attempt without user input). | - [x] Integrated reflection logs, live retry status, and baseline comparison into `ui/app.py`. | - [x] 🎯 **Self-Correction Working** |
 
 ---
 
@@ -211,10 +211,32 @@ The **Agent Core** (implemented by Abhijit Saha, merged in `agent/`) executes th
 ├── mock/
 │   ├── mock_bridge.py            # Standalone mock server (implements full contract)
 │   └── canned_responses.py       # Realistic CAD bounding boxes, profiles, bodies
+├── benchmarks/                    # 30-Prompt Benchmark Suite (Bibhukesh Medhi)
+│   ├── __init__.py
+│   ├── loader.py                  # Prompt loader, schema validator & filter helpers
+│   ├── prompts_1_15.json          # Prompts 1-15 (mounting plates & L-brackets part 1)
+│   └── prompts_16_30.json         # Prompts 16-30 (L-brackets part 2, standoffs, stress cases)
+├── validation/                    # Validation Engine & Evaluation Harness (Bibhukesh Medhi)
+│   ├── __init__.py
+│   ├── rules.py                   # Volume, hole count/geometry, bbox, clearance rules
+│   ├── benchmark_runner.py        # End-to-end agent + validation runner
+│   └── evaluation.py              # Error taxonomy, one-shot baseline & comparative eval CLI
+├── ui/                            # Streamlit Benchmark Console (Bibhukesh Medhi)
+│   ├── __init__.py
+│   ├── app.py                     # Interactive Streamlit dashboard (`streamlit run ui/app.py`)
+│   └── wireframe.py               # SVG wireframe preview & table formatting helpers
 ├── client/
 │   └── test_client.py            # Standalone client & CLI for end-to-end testing
 ├── tests/
-│   └── test_mock_bridge.py       # Test suite verifying contract compliance
+│   ├── test_agent.py              # Agent Core unit & mock tests
+│   ├── test_benchmarks.py         # 30-prompt schema & parser tests
+│   ├── test_error_injection.py    # Error injection, taxonomy & baseline comparison tests
+│   ├── test_fillet_export_integration.py # Native/stubbed fillet & export integration tests
+│   ├── test_mock_bridge.py        # Bridge JSON-RPC contract tests
+│   ├── test_nema17_integration.py # Full NEMA 17 mock agent integration tests
+│   ├── test_ui_helpers.py         # Streamlit UI wireframe & helper tests
+│   └── test_validation.py         # Validation rule engine tests
+├── requirements.txt               # UI dependencies (`streamlit>=1.32.0`)
 └── scripts/
     └── install_addin.py          # Helper to link/install Add-In into Fusion 360
 ```
@@ -247,8 +269,18 @@ python3 client/test_client.py lbracket
 # Inspect bridge tool latency & error metrics
 python3 client/test_client.py metrics
 
-# Run all test assertions (27 tests)
-python3 -m unittest discover -s tests
+# Run all test assertions (65 tests across Bridge, Agent, Benchmarks, Validation, UI & Integration)
+python3 -m unittest discover -s tests -v
+```
+
+### 3. Run the Streamlit UI & Comparative Evaluation (Bibhukesh Medhi)
+```bash
+# Launch the Streamlit Benchmark & Validation Console
+pip install -r requirements.txt
+streamlit run ui/app.py
+
+# Run the comparative evaluation harness (CADPilot Closed-Loop vs One-Shot Baseline)
+python3 -m validation.evaluation --url mock
 ```
 
 ### 3. Run the Autonomous Agent (Abhijit Saha)

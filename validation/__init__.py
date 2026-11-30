@@ -13,6 +13,8 @@ from .rules import (
     validate_volume,
     validate_hole_count,
     validate_bounding_box,
+    validate_hole_geometries,
+    validate_edge_clearance,
     ValidationEngine,
 )
 from .benchmark_runner import (
@@ -20,6 +22,11 @@ from .benchmark_runner import (
     check_bridge_health,
     run_benchmark_prompt,
     run_benchmark_suite,
+)
+from .evaluation import (
+    categorize_error,
+    run_oneshot_baseline_prompt,
+    run_comparative_evaluation,
 )
 
 __all__ = [
@@ -31,9 +38,14 @@ __all__ = [
     "validate_volume",
     "validate_hole_count",
     "validate_bounding_box",
+    "validate_hole_geometries",
+    "validate_edge_clearance",
     "ValidationEngine",
     "BenchmarkRunResult",
     "check_bridge_health",
     "run_benchmark_prompt",
     "run_benchmark_suite",
+    "categorize_error",
+    "run_oneshot_baseline_prompt",
+    "run_comparative_evaluation",
 ]

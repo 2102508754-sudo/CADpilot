@@ -125,7 +125,7 @@ class TestValidationRules(unittest.TestCase):
         engine = ValidationEngine()
         report = engine.validate(brep, bm1["expected_outcome"])
         self.assertTrue(report.passed, f"Validation errors: {report.errors}")
-        self.assertEqual(len(report.rules), 3)
+        self.assertEqual(len(report.rules), 5)
 
     def test_10_benchmark_runner_ready_and_pending_prompts(self):
         bm1 = load_prompt_by_id("BM-001")
