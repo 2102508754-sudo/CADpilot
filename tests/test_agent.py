@@ -41,6 +41,7 @@ from agent.nodes.brep_validator import brep_validator_node, validate_brep_geomet
 from agent.nodes.export_node import export_node, export_cad_artifact
 from agent.nodes.reflection import reflection_node, self_correct_spec
 from agent.agent import CADPilotAgent
+from agent.baseline import OneShotBaseline, run_comparative_benchmark
 from client.test_client import CADPilotClient
 
 
@@ -508,6 +509,101 @@ class TestAgentCore(unittest.TestCase):
         self.assertEqual(export_info.get("status"), "success")
         self.assertEqual(export_info.get("format"), "step")
         self.assertEqual(export_info.get("output_path"), "/tmp/nema17_phase2.step")
+
+    def test_19_lbracket_part_family_planning(self):
+        """Verifies Phase 5 L-bracket part family extraction and sequence planning (Nov 21)."""
+        prompt = (
+            "Create a 90-degree L-bracket with 50mm vertical leg, 50mm horizontal leg, "
+            "30mm width, 4mm wall thickness, and 2mm corner fillets, export to /tmp/lbracket_test.step"
+        )
+        spec = extract_spec_from_text(prompt)
+        self.assertEqual(spec.part_type, "l_bracket")
+        self.assertEqual(spec.shape_type, "l_profile")
+        self.assertEqual(spec.dimensions["leg1"], 50.0)
+        self.assertEqual(spec.dimensions["leg2"], 50.0)
+        self.assertEqual(spec.dimensions["width"], 30.0)
+        self.assertEqual(spec.dimensions["thickness"], 4.0)
+
+        report = check_geometric_feasibility(spec)
+        self.assertTrue(report.is_feasible)
+
+        plan = generate_cad_plan(spec)
+        tools = [s.tool for s in plan.steps]
+        self.assertIn("create_sketch", tools)
+        self.assertIn("extrude_profile", tools)
+
+        # Execute plan with mock client
+        client = CADPilotClient(endpoint_url="mock")
+        state = create_initial_cad_state()
+        state["spec"] = spec.to_dict()
+        state["plan"] = plan.to_dict()
+        state = tool_executor_node(state, client=client)
+        self.assertIn(state["status"], ("completed", "validating"))
+
+    def test_20_standoff_part_family_planning(self):
+        """Verifies Phase 5 standoff / spacer part family extraction and planning (Nov 22)."""
+        prompt = (
+            "Create a cylindrical M3 spacer standoff with 8mm outer diameter, 15mm height, "
+            "and a 3.2mm through bore, export to /tmp/standoff_test.step"
+        )
+        spec = extract_spec_from_text(prompt)
+        self.assertEqual(spec.part_type, "standoff")
+        self.assertEqual(spec.shape_type, "circle")
+        self.assertEqual(spec.dimensions["diameter"], 8.0)
+        self.assertEqual(spec.dimensions["height"], 15.0)
+        self.assertEqual(len(spec.holes), 1)
+        self.assertEqual(spec.holes[0].diameter, 3.2)
+
+        report = check_geometric_feasibility(spec)
+        self.assertTrue(report.is_feasible)
+
+        plan = generate_cad_plan(spec)
+        client = CADPilotClient(endpoint_url="mock")
+        state = create_initial_cad_state()
+        state["spec"] = spec.to_dict()
+        state["plan"] = plan.to_dict()
+        state = tool_executor_node(state, client=client)
+        self.assertIn(state["status"], ("completed", "validating"))
+
+    def test_21_autonomous_closed_loop_self_correction_2nd_attempt(self):
+        """Verifies Phase 3 autonomous recovery where agent corrects bad fillet on 2nd attempt (Nov 17)."""
+        prompt = (
+            "Create a 42.3mm NEMA 17 plate with 4mm thickness, 22mm center hole, "
+            "and 50mm corner fillets, export to /tmp/autonomous_correction.step"
+        )
+        agent = CADPilotAgent(endpoint_url="mock", verbose=False)
+        result = agent.run(prompt)
+
+        # Autonomous closed-loop self-correction must complete successfully
+        self.assertEqual(result["status"], "completed")
+        # Retry count must reflect that an autonomous recovery occurred
+        reflection = result.get("reflection", {})
+        self.assertGreaterEqual(reflection.get("retry_count", 0), 1)
+        # Remediated fillet radius must be within feasible engineering bounds (<= 2.0mm)
+        remediated_radius = result["spec"]["fillets"]["radius"]
+        self.assertLessEqual(remediated_radius, 2.0)
+
+    def test_22_oneshot_baseline_and_comparative_metrics(self):
+        """Verifies Phase 6 One-Shot LLM baseline execution and comparative metrics (Nov 23 - 24)."""
+        baseline = OneShotBaseline(endpoint_url="mock")
+        res = baseline.run("Create a 42.3mm NEMA 17 mount plate with 4mm thickness, 22mm center hole, export to /tmp/base_out.step")
+        self.assertIn(res["status"], ("completed", "validating"))
+
+        # Run comparative benchmark across sample prompts
+        test_prompts = [
+            {"id": "TEST-01", "prompt": "Create a 42.3mm NEMA 17 mount plate with 4mm thickness, 22mm center hole, export to /tmp/cp_test1.step"},
+            {"id": "TEST-02", "prompt": "Create a 40x40mm plate 4mm thick with 50mm fillets"}
+        ]
+        comparison = run_comparative_benchmark(test_prompts, endpoint_url="mock")
+        self.assertEqual(comparison["total_prompts"], 2)
+        self.assertIn("cadpilot_agent", comparison)
+        self.assertIn("oneshot_baseline", comparison)
+        self.assertIn("delta", comparison)
+        # Agent should have equal or higher success rate due to self-correction
+        self.assertGreaterEqual(
+            comparison["cadpilot_agent"]["success_rate_pct"],
+            comparison["oneshot_baseline"]["success_rate_pct"]
+        )
 
 
 if __name__ == "__main__":

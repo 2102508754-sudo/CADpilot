@@ -41,16 +41,6 @@ def self_correct_spec(spec: TaskSpec, reflection: ReflectionState) -> Tuple[Task
                 if h.diameter > new_diam:
                     h.diameter = new_diam
             corrected = True
-        else:
-            # Check if hint recommends enlarging plate width/height
-            plate_w_match = re.search(r"width to at least\s*(\d+(?:\.\d+)?)\s*mm", hint)
-            if plate_w_match:
-                spec.dimensions["width"] = float(plate_w_match.group(1))
-                corrected = True
-            plate_h_match = re.search(r"height to at least\s*(\d+(?:\.\d+)?)\s*mm", hint)
-            if plate_h_match:
-                spec.dimensions["height"] = float(plate_h_match.group(1))
-                corrected = True
 
     # Fallback heuristic if no specific tool matched
     if not corrected and spec.fillets and spec.fillets.radius > 2.0:

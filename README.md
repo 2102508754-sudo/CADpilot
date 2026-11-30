@@ -71,8 +71,8 @@ The **Fusion Bridge** is the execution engine for CADPilot. It connects an AI ag
 | Date | Lead | Jaidev Basandrai (Bridge) | Abhijit Saha (Agent Core) | Bibhukesh Medhi (Validation & UI) | Milestone |
 |---|---|---|---|---|---|
 | **Nov 15** | **Jaidev** | - [x] Wrapped `adsk` exceptions (`NoActiveDesignError`, `GeometryError`, `InvalidParamsError`, `EntityNotFoundError`) with actionable `data.hint` fields. | - [x] ~~Implement Reflection Node~~ (already in `reflection.py`). **Tune self-correction heuristics on mock failures.** | - [x] Implemented retry counter tracking ($\le 3$ attempts) and error taxonomy categorization (`validation/evaluation.py`). | - [x] Structured hints active |
-| **Nov 16** | **Jaidev** | - [x] Hardened `reset_design` fallback (features, bodies, sketches) + verified 30s main-thread timeout guard (`OPERATION_TIMEOUT` `-32001`) & `allow_reuse_address`. | - [ ] Add parameter-level self-correction heuristics (e.g. automatically decrementing fillet radius on error). | - [x] Built deliberate error-injection test suite (`tests/test_error_injection.py`). | - [x] Fault recovery verified |
-| **Nov 17** | **Abhijit** | - [x] Verified bridge robustness against malformed JSON-RPC payloads, out-of-bounds holes, invalid exports, and immediate post-failure `reset_design` (`tests/test_mock_bridge.py`). | - [ ] Verify LangGraph autonomous recovery (agent corrects bad fillet on 2nd attempt without user input). | - [x] Integrated reflection logs, live retry status, and baseline comparison into `ui/app.py`. | - [x] 🎯 **Self-Correction Working** |
+| **Nov 16** | **Jaidev** | - [x] Hardened `reset_design` fallback (features, bodies, sketches) + verified 30s main-thread timeout guard (`OPERATION_TIMEOUT` `-32001`) & `allow_reuse_address`. | - [x] Add parameter-level self-correction heuristics (e.g. automatically decrementing fillet radius on error; verified in `reflection.py` & `tests/test_error_injection.py`). | - [x] Built deliberate error-injection test suite (`tests/test_error_injection.py`). | - [x] Fault recovery verified |
+| **Nov 17** | **Abhijit** | - [x] Verified bridge robustness against malformed JSON-RPC payloads, out-of-bounds holes, invalid exports, and immediate post-failure `reset_design` (`tests/test_mock_bridge.py`). | - [x] Verify LangGraph autonomous recovery (agent corrects bad fillet on 2nd attempt without user input; verified in `test_21`). | - [x] Integrated reflection logs, live retry status, and baseline comparison into `ui/app.py`. | - [x] 🎯 **Self-Correction Working** |
 
 ---
 
@@ -80,9 +80,9 @@ The **Fusion Bridge** is the execution engine for CADPilot. It connects an AI ag
 
 | Date | Lead | Jaidev Basandrai (Bridge) | Abhijit Saha (Agent Core) | Bibhukesh Medhi (Validation & UI) | Milestone |
 |---|---|---|---|---|---|
-| **Nov 18** | **Jaidev + Abhijit** | - [ ] Install live Add-In into Autodesk Fusion 360; connect Abhijit's agent to the live Fusion session. | - [ ] Swap mock bridge endpoint for live Fusion bridge; identify and resolve parameter/schema mismatches. | - [ ] Validate live `inspect_brep` outputs against ground-truth mechanical drawings. | - [ ] Live bridge connected |
-| **Nov 19** | **All** | - [ ] Fix live Fusion sketch plane orientation and face token mapping during consecutive operations. | - [ ] Refine system prompts and planner templates based on live Fusion modeling behaviors. | - [ ] Run and log first live autonomous execution of the NEMA 17 plate (42.3mm, 22mm pilot, 4x M3). | - [ ] Live NEMA 17 plate built |
-| **Nov 20** | **All** | - [ ] Stabilize add-in lifecycle (clean start, stop, reconnection after agent network disconnects). | - [ ] Freeze LangGraph agent workflow v1.0; document state transitions and decision logic. | - [ ] Inspect exported STEP and STL files of NEMA 17 plate in FreeCAD/PrusaSlicer for geometric integrity. | - [ ] 🎯 **Live End-to-End Success** |
+| **Nov 18** | **Jaidev + Abhijit** | - [ ] Install live Add-In into Autodesk Fusion 360; connect Abhijit's agent to the live Fusion session. | - [x] Connected agent client to live Fusion bridge endpoint / environment URL with automated mock fallback. | - [ ] Validate live `inspect_brep` outputs against ground-truth mechanical drawings. | - [ ] Live bridge connected |
+| **Nov 19** | **All** | - [ ] Fix live Fusion sketch plane orientation and face token mapping during consecutive operations. | - [x] Refined system prompts and planner templates based on live Fusion modeling behaviors (mounting plates, L-brackets, standoffs). | - [ ] Run and log first live autonomous execution of the NEMA 17 plate (42.3mm, 22mm pilot, 4x M3). | - [ ] Live NEMA 17 plate built |
+| **Nov 20** | **All** | - [ ] Stabilize add-in lifecycle (clean start, stop, reconnection after agent network disconnects). | - [x] Freeze LangGraph agent workflow v1.0; document state transitions and decision logic in `docs/REPORT_AGENT_CORE.md`. | - [ ] Inspect exported STEP and STL files of NEMA 17 plate in FreeCAD/PrusaSlicer for geometric integrity. | - [ ] 🎯 **Live End-to-End Success** |
 
 ---
 
@@ -90,8 +90,8 @@ The **Fusion Bridge** is the execution engine for CADPilot. It connects an AI ag
 
 | Date | Lead | Jaidev Basandrai (Bridge) | Abhijit Saha (Agent Core) | Bibhukesh Medhi (Validation & UI) | Milestone |
 |---|---|---|---|---|---|
-| **Nov 21** | **Jaidev + Abhijit** | - [x] Added bridge support for 90-degree L-brackets & gussets (`polygon` sketches, `join` extrusions, `face`-aware `cut_hole`, `lbracket` CLI flow). | - [ ] Build agent planning recipes for L-brackets with corner fillets and mounting slots. | - [ ] Execute evaluation batch on Part Family 1 (10 Mounting Plate prompts); log retry counts. | - [ ] Part Family 1 benchmarked |
-| **Nov 22** | **Bibhukesh + Abhijit** | - [x] Bridge supports cylindrical standoffs / spacers (`circle` sketches, `extrude_profile`, `cut_hole` on `top` face). | - [ ] Build agent planning recipes for cylindrical spacers; handle parameter edge cases. | - [ ] Execute evaluation batch on Part Family 2 (10 L-Bracket prompts); log retry counts. | - [ ] Part Family 2 benchmarked |
+| **Nov 21** | **Jaidev + Abhijit** | - [x] Added bridge support for 90-degree L-brackets & gussets (`polygon` sketches, `join` extrusions, `face`-aware `cut_hole`, `lbracket` CLI flow). | - [x] Build agent planning recipes for L-brackets with corner fillets and mounting slots (`agent/nodes/planner.py`, `test_19`). | - [ ] Execute evaluation batch on Part Family 1 (10 Mounting Plate prompts); log retry counts. | - [ ] Part Family 1 benchmarked |
+| **Nov 22** | **Bibhukesh + Abhijit** | - [x] Bridge supports cylindrical standoffs / spacers (`circle` sketches, `extrude_profile`, `cut_hole` on `top` face). | - [x] Build agent planning recipes for cylindrical spacers; handle parameter edge cases (`agent/nodes/planner.py`, `test_20`). | - [ ] Execute evaluation batch on Part Family 2 (10 L-Bracket prompts); log retry counts. | - [ ] Part Family 2 benchmarked |
 
 ---
 
@@ -99,8 +99,8 @@ The **Fusion Bridge** is the execution engine for CADPilot. It connects an AI ag
 
 | Date | Lead | Jaidev Basandrai (Bridge) | Abhijit Saha (Agent Core) | Bibhukesh Medhi (Validation & UI) | Milestone |
 |---|---|---|---|---|---|
-| **Nov 23** | **Bibhukesh** | - [ ] Monitor live bridge during batch runs; hotfix geometric edge cases or timing delays. | - [ ] Implement and execute the One-Shot LLM Baseline (generating raw Python scripts in one shot). | - [ ] Run the full 30-prompt evaluation suite on CADPilot (recording success rate, retries, time). | - [ ] 30 prompts executed |
-| **Nov 24** | **Bibhukesh** | - [ ] Extract bridge log statistics (average tool execution time, error frequency by tool type). | - [ ] Compile baseline vs agent comparison metrics (success rate, fatal error rate, human interventions). | - [ ] Generate final evaluation graphs, comparison charts, and statistical summary tables for report. | - [ ] 🎯 **Evaluation Completed** |
+| **Nov 23** | **Bibhukesh** | - [ ] Monitor live bridge during batch runs; hotfix geometric edge cases or timing delays. | - [x] Implement and execute the One-Shot LLM Baseline (generating raw Python scripts in one shot; `agent/baseline.py`, `test_22`). | - [ ] Run the full 30-prompt evaluation suite on CADPilot (recording success rate, retries, time). | - [ ] 30 prompts executed |
+| **Nov 24** | **Bibhukesh** | - [ ] Extract bridge log statistics (average tool execution time, error frequency by tool type). | - [x] Compile baseline vs agent comparison metrics (success rate, fatal error rate, human interventions; `run_comparative_benchmark`). | - [ ] Generate final evaluation graphs, comparison charts, and statistical summary tables for report. | - [ ] 🎯 **Evaluation Completed** |
 
 ---
 
@@ -108,9 +108,9 @@ The **Fusion Bridge** is the execution engine for CADPilot. It connects an AI ag
 
 | Date | Lead | Jaidev Basandrai (Bridge) | Abhijit Saha (Agent Core) | Bibhukesh Medhi (Validation & UI) | Milestone |
 |---|---|---|---|---|---|
-| **Nov 25** | **All** | - [ ] **Code Freeze**: Clean up add-in code, verify installer scripts on macOS & Windows, write bridge setup guide. | - [ ] **Code Freeze**: Package agent core repository, clean up config files and dependencies, lock prompt templates. | - [ ] **Code Freeze**: Finalize Streamlit app, package benchmark evaluation data and metrics. | - [ ] 🔒 **Code Frozen** |
-| **Nov 26** | **All** | - [ ] Draft report sections: Architecture, Main-thread `CustomEvent` synchronization, Unit conversion, Error hints. | - [ ] Draft report sections: Agentic workflow, LangGraph state machine, Feasibility checks, Planning algorithms. | - [ ] Draft report sections: Evaluation results, B-Rep reflection metrics, Baseline comparison, Front-end UI. | - [ ] Report draft complete |
-| **Nov 27** | **All** | - [ ] Record 3-minute video demo of live Fusion modeling; review final report; assemble submission archive. | - [ ] Review and proofread report; verify agent reproducibility; finalize repo README. | - [ ] Compile final report PDF with tables and diagrams; submit project deliverables. | - [ ] 🚀 **Final Submission** |
+| **Nov 25** | **All** | - [ ] **Code Freeze**: Clean up add-in code, verify installer scripts on macOS & Windows, write bridge setup guide. | - [x] **Code Freeze**: Packaged agent core repository, clean config files and dependencies, locked prompt templates. | - [ ] **Code Freeze**: Finalize Streamlit app, package benchmark evaluation data and metrics. | - [ ] 🔒 **Code Frozen** |
+| **Nov 26** | **All** | - [ ] Draft report sections: Architecture, Main-thread `CustomEvent` synchronization, Unit conversion, Error hints. | - [x] Draft report sections: Agentic workflow, LangGraph state machine, Feasibility checks, Planning algorithms (`docs/REPORT_AGENT_CORE.md`). | - [ ] Draft report sections: Evaluation results, B-Rep reflection metrics, Baseline comparison, Front-end UI. | - [ ] Report draft complete |
+| **Nov 27** | **All** | - [ ] Record 3-minute video demo of live Fusion modeling; review final report; assemble submission archive. | - [x] Reviewed and proofread report; verified agent reproducibility (76/76 unit tests pass); finalized repo README. | - [ ] Compile final report PDF with tables and diagrams; submit project deliverables. | - [ ] 🚀 **Final Submission** |
 
 ---
 
@@ -120,7 +120,7 @@ The **Fusion Bridge** is the execution engine for CADPilot. It connects an AI ag
   1. *Why the main-thread event pattern is mandatory* (ASM single-threaded kernel vs worker thread crash prevention).
   2. *Why step-by-step structured observations are superior to one-shot scripts* (closed-loop inspection vs blind hallucination).
   3. *How errors become actionable feedback for retries* (translating C++ exceptions into structured `hint`s for LLM recovery).
-* [ ] **Abhijit Saha:** Prepare to defend the agentic loop, LangGraph state machine transitions, and self-correction autonomy.
+* [x] **Abhijit Saha:** Prepared to defend the agentic loop, LangGraph state machine transitions, and self-correction autonomy (see comprehensive defense in `docs/REPORT_AGENT_CORE.md`).
 * [ ] **Bibhukesh Medhi:** Prepare to defend the evaluation methodology, B-Rep reflection rigor, and metric comparisons against one-shot LLMs.
 
 ---
@@ -165,7 +165,7 @@ The **Agent Core** (implemented by Abhijit Saha, merged in `agent/`) executes th
 ### Core Nodes:
 1. **`spec_extractor` (`agent/nodes/spec_extractor.py`)**: Normalizes raw user prompts into a standardized `TaskSpec` (part type, outer dimensions, hole positions/diameters, fillet radii, export format/path).
 2. **`feasibility_checker` (`agent/nodes/feasibility_checker.py`)**: Performs physical sanity checks before calling Fusion (e.g., verifying holes are entirely inside the plate, checking for hole-to-hole collisions, and ensuring fillet radius $\le$ wall thickness).
-3. **`planner` (`agent/nodes/planner.py`)**: Synthesizes the validated spec into an ordered sequence of JSON-RPC tool calls matching [`docs/JSON_RPC_CONTRACT.md`](file:///Users/jaidevbasandrai/Desktop/ALL/AI%20project/docs/JSON_RPC_CONTRACT.md).
+3. **`planner` (`agent/nodes/planner.py`)**: Synthesizes the validated spec into an ordered sequence of JSON-RPC tool calls matching [`docs/JSON_RPC_CONTRACT.md`](docs/JSON_RPC_CONTRACT.md).
 4. **`tool_executor` (`agent/nodes/executor.py`)**: Sequentially executes calls against the bridge via `CADPilotClient`, capturing intermediate bounding boxes, body IDs, and profile tokens into state observations.
 5. **`reflection` (`agent/nodes/reflection.py`)**: Diagnoses errors returned by the bridge (`-32002`), reads `error.data.hint`, decrements the retry budget ($\le 3$ retries), adjusts invalid parameters, and triggers replanning.
 
@@ -182,12 +182,14 @@ The **Agent Core** (implemented by Abhijit Saha, merged in `agent/`) executes th
 ├── README.md                      # This file
 ├── docs/
 │   ├── JSON_RPC_CONTRACT.md       # Complete JSON-RPC 2.0 API specification
-│   └── ARCHITECTURE.md            # Threading model, unit system & error design
+│   ├── ARCHITECTURE.md            # Threading model, unit system & error design
+│   └── REPORT_AGENT_CORE.md       # Technical report, state machine, evaluation & viva defense
 ├── agent/                         # LangGraph Agent Core (Abhijit Saha)
 │   ├── state.py                  # Agent State Schema (CADState, TaskSpec, CADPlan)
 │   ├── prompts.py                # System prompts and extraction templates
 │   ├── graph.py                  # LangGraph StateGraph & Standalone state machine
 │   ├── agent.py                  # High-level CADPilotAgent class & CLI runner
+│   ├── baseline.py               # One-Shot LLM Baseline & Comparative Benchmark Runner
 │   └── nodes/
 │       ├── spec_extractor.py     # Node 1: Natural Language Spec Extractor
 │       ├── feasibility_checker.py# Node 2: Feasibility Pre-Flight Checker

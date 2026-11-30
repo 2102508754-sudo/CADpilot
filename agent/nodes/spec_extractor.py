@@ -53,7 +53,7 @@ def extract_spec_from_text(prompt: str) -> TaskSpec:
                 description=f"mounting hole #{i}"
             ))
 
-        fillet_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:mm)?\s*fillet", prompt_lower)
+        fillet_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:mm)?\s*(?:corner\s*)?fillets?", prompt_lower)
         if fillet_match:
             spec.fillets = FilletSpec(radius=float(fillet_match.group(1)), target="all_vertical_edges", description="corner fillets")
         else:
@@ -68,6 +68,104 @@ def extract_spec_from_text(prompt: str) -> TaskSpec:
         for i, (hx, hy) in enumerate([(-half_s, -half_s), (half_s, -half_s), (half_s, half_s), (-half_s, half_s)], 1):
             spec.holes.append(HoleSpec(position=[round(hx, 2), round(hy, 2)], diameter=5.0, depth="through", face="xy", description=f"mounting hole #{i}"))
         spec.fillets = FilletSpec(radius=3.0, target="all_vertical_edges", description="corner fillets")
+
+    elif "l-bracket" in prompt_lower or "l bracket" in prompt_lower or "l-shaped" in prompt_lower:
+        spec.part_type = "l_bracket"
+        spec.shape_type = "l_profile"
+
+        leg1_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:mm)?\s*vertical\s*leg", prompt_lower) or \
+                     re.search(r"vertical\s*leg\s*(?:of|=|:)?\s*(\d+(?:\.\d+)?)", prompt_lower)
+        leg2_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:mm)?\s*(?:horizontal|base)\s*leg", prompt_lower) or \
+                     re.search(r"(?:horizontal|base)\s*leg\s*(?:of|=|:)?\s*(\d+(?:\.\d+)?)", prompt_lower)
+        w_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:mm)?\s*width", prompt_lower) or \
+                  re.search(r"width\s*(?:of|=|:)?\s*(\d+(?:\.\d+)?)", prompt_lower)
+        t_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:mm)?\s*(?:wall\s*thickness|thickness|thick)", prompt_lower)
+
+        leg1 = float(leg1_match.group(1)) if leg1_match else 50.0
+        leg2 = float(leg2_match.group(1)) if leg2_match else 50.0
+        width = float(w_match.group(1)) if w_match else 30.0
+        thick = float(t_match.group(1)) if t_match else 4.0
+
+        spec.dimensions = {
+            "leg1": leg1,
+            "leg2": leg2,
+            "width": width,
+            "thickness": thick
+        }
+
+        # Check for holes on base/vertical faces
+        if "vertical" in prompt_lower and ("pilot" in prompt_lower or "nema" in prompt_lower):
+            p_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:mm)?\s*pilot", prompt_lower)
+            p_dia = float(p_match.group(1)) if p_match else 22.0
+            spec.holes.append(HoleSpec(
+                position=[0.0, round(leg1 * 0.55, 2)],
+                diameter=p_dia,
+                depth="through",
+                face="vertical",
+                description="vertical pilot hole"
+            ))
+            if "31mm" in prompt_lower or "m3" in prompt_lower:
+                for hx, hy in [(-15.5, leg1 * 0.55 - 15.5), (15.5, leg1 * 0.55 - 15.5), (15.5, leg1 * 0.55 + 15.5), (-15.5, leg1 * 0.55 + 15.5)]:
+                    spec.holes.append(HoleSpec(
+                        position=[round(hx, 2), round(hy, 2)],
+                        diameter=3.0,
+                        depth="through",
+                        face="vertical",
+                        description="vertical mount hole"
+                    ))
+
+        base_hole_match = re.search(r"(\d+)\s*x\s*(?:m)?(\d+(?:\.\d+)?)\s*(?:base|mounting)", prompt_lower)
+        if base_hole_match:
+            num = int(base_hole_match.group(1))
+            dia = float(base_hole_match.group(2))
+            for i in range(num):
+                offset_x = (i - (num - 1) / 2.0) * (width * 0.5) if num > 1 else 0.0
+                spec.holes.append(HoleSpec(
+                    position=[round(offset_x, 2), round(leg2 * 0.6, 2)],
+                    diameter=dia,
+                    depth="through",
+                    face="horizontal",
+                    description=f"base mounting hole #{i+1}"
+                ))
+
+        fillet_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:mm)?\s*(?:corner\s*)?fillets?", prompt_lower)
+        if fillet_match:
+            spec.fillets = FilletSpec(radius=float(fillet_match.group(1)), target="all_edges", description="corner fillets")
+
+    elif ("standoff" in prompt_lower or "spacer" in prompt_lower) and "plate" not in prompt_lower:
+        spec.part_type = "standoff"
+        spec.shape_type = "circle"
+
+        od_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:mm)?\s*(?:outer\s*diameter|od|diameter|dia)", prompt_lower) or \
+                   re.search(r"(?:outer\s*diameter|od|diameter)\s*(?:of|=|:)?\s*(\d+(?:\.\d+)?)", prompt_lower)
+        h_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:mm)?\s*(?:height|tall|length)", prompt_lower) or \
+                  re.search(r"(?:height|length)\s*(?:of|=|:)?\s*(\d+(?:\.\d+)?)", prompt_lower)
+
+        od = float(od_match.group(1)) if od_match else 10.0
+        height = float(h_match.group(1)) if h_match else 15.0
+
+        spec.dimensions = {
+            "outer_diameter": od,
+            "diameter": od,
+            "height": height,
+            "thickness": height
+        }
+
+        # Bore / central hole
+        bore_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:mm)?\s*(?:through\s*bore|bore|hole)", prompt_lower) or \
+                     re.search(r"m(\d+(?:\.\d+)?)\s*(?:spacer|standoff)", prompt_lower)
+        bore_dia = float(bore_match.group(1)) if bore_match else 3.2
+
+        blind_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:mm)?\s*deep", prompt_lower)
+        bore_depth: Any = float(blind_match.group(1)) if blind_match and "through" not in prompt_lower else "through"
+
+        spec.holes.append(HoleSpec(
+            position=[0.0, 0.0],
+            diameter=bore_dia,
+            depth=bore_depth,
+            face="top",
+            description="concentric standoff bore"
+        ))
 
     else:
         spec.part_type = "mounting_plate"
@@ -206,8 +304,8 @@ def extract_spec_from_text(prompt: str) -> TaskSpec:
                     ))
 
         # Parse Fillet
-        fillet_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:mm)?\s*fillet", prompt_lower) or \
-                       re.search(r"fillet\s*(?:of|radius|=|:)?\s*(\d+(?:\.\d+)?)", prompt_lower)
+        fillet_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:mm)?\s*(?:corner\s*)?fillets?", prompt_lower) or \
+                       re.search(r"fillets?\s*(?:of|radius|=|:)?\s*(\d+(?:\.\d+)?)", prompt_lower)
         if fillet_match:
             r = float(fillet_match.group(1))
             spec.fillets = FilletSpec(radius=r, target="all_vertical_edges", description="exterior fillets")
