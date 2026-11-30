@@ -107,6 +107,9 @@ class CADPilotClient:
     def export_cad(self, format: str = "step", output_path: str = "/tmp/part.step") -> Dict[str, Any]:
         return self.call("export_cad", {"format": format, "output_path": output_path})
 
+    def get_metrics(self) -> Dict[str, Any]:
+        return self.call("get_metrics")
+
 
 def run_nema17_sequence(client: CADPilotClient):
     """Executes the standard NEMA 17 motor mount plate sequence end-to-end.
@@ -182,10 +185,37 @@ def run_error_recovery_test(client: CADPilotClient):
     print("\n✅ Verified: Bridge returned structured error code and actionable LLM hint!")
 
 
+def run_lbracket_sequence(client: CADPilotClient):
+    """Executes a 90-degree L-bracket with gusset and fillets end-to-end."""
+    print("\n--- [Step 1] Reset Design ---")
+    client.reset_design()
+
+    print("\n--- [Step 2] Sketch & Extrude Horizontal Base (50mm x 30mm x 4mm) ---")
+    client.create_sketch(plane="xy", shapes=[{"type": "rectangle", "corner1": [0.0, 0.0], "corner2": [50.0, 30.0]}])
+    client.extrude_profile(distance=4.0, operation="new_body")
+
+    print("\n--- [Step 3] Sketch & Join Vertical Flange (30mm x 40mm x 4mm) ---")
+    client.create_sketch(plane="yz", shapes=[{"type": "rectangle", "corner1": [0.0, 4.0], "corner2": [30.0, 44.0]}])
+    client.extrude_profile(distance=4.0, operation="join")
+
+    print("\n--- [Step 4] Cut Mounting Holes on Base ---")
+    client.cut_hole(position=[35.0, 15.0], diameter=5.0, depth="through", face="top")
+
+    print("\n--- [Step 5] Apply Fillets & Inspect B-Rep ---")
+    client.apply_fillet(target="all_vertical_edges", radius=1.5)
+    brep = client.inspect_brep()
+    print(json.dumps(brep, indent=2))
+
+    export_path = "/tmp/l_bracket.step"
+    res = client.export_cad(format="step", output_path=export_path)
+    print(json.dumps(res, indent=2))
+    print(f"\n✅ L-Bracket generation complete! Exported to: {export_path}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="CADPilot Test Client")
     parser.add_argument("--url", default="http://127.0.0.1:9090/", help="Bridge URL")
-    parser.add_argument("command", choices=["ping", "reset", "nema17", "test-error"], default="ping", nargs="?")
+    parser.add_argument("command", choices=["ping", "reset", "nema17", "lbracket", "test-error", "metrics"], default="ping", nargs="?")
     args = parser.parse_args()
 
     client = CADPilotClient(endpoint_url=args.url)
@@ -196,5 +226,9 @@ if __name__ == "__main__":
         print(json.dumps(client.reset_design(), indent=2))
     elif args.command == "nema17":
         run_nema17_sequence(client)
+    elif args.command == "lbracket":
+        run_lbracket_sequence(client)
     elif args.command == "test-error":
         run_error_recovery_test(client)
+    elif args.command == "metrics":
+        print(json.dumps(client.get_metrics(), indent=2))

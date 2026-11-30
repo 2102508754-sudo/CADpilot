@@ -1,8 +1,9 @@
 """Solid modeling features: extrude, hole, fillet."""
 
 from typing import Dict, Any, List
-from ..units import mm_to_cm, cm_to_mm, bounding_box_cm_to_mm
-from ..errors import InvalidParamsError, GeometryError, EntityNotFoundError
+from ..units import mm_to_cm, bounding_box_cm_to_mm
+from ..errors import InvalidParamsError, GeometryError, EntityNotFoundError, NoActiveDesignError
+from .sketch import resolve_sketch_plane
 
 try:
     import adsk.core
@@ -19,29 +20,42 @@ def extrude_profile(params: Dict[str, Any]) -> Dict[str, Any]:
 
     app = adsk.core.Application.get()
     design = adsk.fusion.Design.cast(app.activeProduct)
+    if not design:
+        raise NoActiveDesignError(tool="extrude_profile")
     root_comp = design.rootComponent
 
     profile_id = params.get("profile_id", "all")
     distance_mm = float(params.get("distance", 10.0))
-    operation_str = str(params.get("operation", "new_body")).lower()
+    if distance_mm == 0:
+        raise InvalidParamsError(
+            message="Extrusion distance cannot be 0mm.",
+            hint="Provide a non-zero extrusion distance in mm (e.g., 4.0).",
+            tool="extrude_profile"
+        )
 
-    # Determine extrusion operation
-    if operation_str == "join":
-        op = adsk.fusion.FeatureOperations.JoinFeatureOperation
-    elif operation_str == "cut":
-        op = adsk.fusion.FeatureOperations.CutFeatureOperation
-    else:
-        op = adsk.fusion.FeatureOperations.NewBodyFeatureOperation
+    operation_str = str(params.get("operation", "new_body")).lower()
+    op_map = {
+        "new_body": adsk.fusion.FeatureOperations.NewBodyFeatureOperation,
+        "join": adsk.fusion.FeatureOperations.JoinFeatureOperation,
+        "cut": adsk.fusion.FeatureOperations.CutFeatureOperation,
+    }
+    if operation_str not in op_map:
+        raise InvalidParamsError(
+            message=f"Unsupported extrusion operation '{operation_str}'.",
+            hint="Supported operations are 'new_body', 'join', and 'cut'.",
+            tool="extrude_profile"
+        )
+    op = op_map[operation_str]
 
     # Locate profile
     target_profile = None
-    if profile_id == "all" or ":" not in profile_id:
+    if profile_id == "all" or ":" not in str(profile_id):
         if root_comp.sketches.count > 0:
             last_sketch = root_comp.sketches.item(root_comp.sketches.count - 1)
             if last_sketch.profiles.count > 0:
                 target_profile = last_sketch.profiles.item(0)
     else:
-        sk_name, p_idx_str = profile_id.split(":")
+        sk_name, p_idx_str = str(profile_id).split(":", 1)
         for sk in root_comp.sketches:
             if sk.name == sk_name:
                 idx = int(p_idx_str.replace("prof_", ""))
@@ -89,11 +103,28 @@ def cut_hole(params: Dict[str, Any]) -> Dict[str, Any]:
 
     app = adsk.core.Application.get()
     design = adsk.fusion.Design.cast(app.activeProduct)
+    if not design:
+        raise NoActiveDesignError(tool="cut_hole")
     root_comp = design.rootComponent
 
     pos = params.get("position", [0.0, 0.0])
+    if not isinstance(pos, (list, tuple)) or len(pos) < 2:
+        raise InvalidParamsError(
+            message=f"Invalid hole position '{pos}'.",
+            hint="Provide 'position' as a 2-element [x, y] list in mm.",
+            tool="cut_hole"
+        )
+
     diam_mm = float(params.get("diameter", 3.0))
+    if diam_mm <= 0:
+        raise InvalidParamsError(
+            message=f"Hole diameter must be positive, got {diam_mm}mm.",
+            hint="Provide a positive hole diameter in mm (e.g., 3.0).",
+            tool="cut_hole"
+        )
+
     depth_val = params.get("depth", "through")
+    face_param = params.get("face", "top")
 
     if root_comp.bRepBodies.count == 0:
         raise GeometryError(
@@ -102,18 +133,7 @@ def cut_hole(params: Dict[str, Any]) -> Dict[str, Any]:
             tool="cut_hole"
         )
 
-    # Cut hole by creating a sketch on top planar face or XY plane and doing cut extrusion
-    top_face = None
-    max_z = -1e9
-    for b in root_comp.bRepBodies:
-        for f in b.faces:
-            if f.geometry.surfaceType == adsk.core.SurfaceTypes.PlaneSurfaceType:
-                pt = f.centroid
-                if pt.z > max_z:
-                    max_z = pt.z
-                    top_face = f
-
-    sketch_target = top_face if top_face else root_comp.xYConstructionPlane
+    sketch_target = resolve_sketch_plane(root_comp, face_param, tool_name="cut_hole")
     sk = root_comp.sketches.add(sketch_target)
     center_pt = adsk.core.Point3D.create(mm_to_cm(pos[0]), mm_to_cm(pos[1]), 0.0)
     sk.sketchCurves.sketchCircles.addByCenterRadius(center_pt, mm_to_cm(diam_mm / 2.0))
@@ -132,8 +152,14 @@ def cut_hole(params: Dict[str, Any]) -> Dict[str, Any]:
     if depth_val == "through":
         ext_input.setAllExtent(adsk.fusion.ExtentDirections.SymmetricExtentDirection)
     else:
-        d_val = adsk.core.ValueInput.createByReal(-abs(mm_to_cm(float(depth_val))))
-        ext_input.setDistanceExtent(False, d_val)
+        d_cm = abs(mm_to_cm(float(depth_val)))
+        # Sketching on a BRepFace extrudes into body along -normal; construction plane uses symmetric cut
+        if isinstance(sketch_target, adsk.fusion.BRepFace):
+            d_val = adsk.core.ValueInput.createByReal(-d_cm)
+            ext_input.setDistanceExtent(False, d_val)
+        else:
+            d_val = adsk.core.ValueInput.createByReal(d_cm)
+            ext_input.setDistanceExtent(True, d_val)
 
     try:
         hole_feat = extrudes.add(ext_input)
@@ -165,6 +191,8 @@ def apply_fillet(params: Dict[str, Any]) -> Dict[str, Any]:
 
     app = adsk.core.Application.get()
     design = adsk.fusion.Design.cast(app.activeProduct)
+    if not design:
+        raise NoActiveDesignError(tool="apply_fillet")
     root_comp = design.rootComponent
 
     radius_mm = float(params.get("radius", 1.0))
@@ -177,12 +205,11 @@ def apply_fillet(params: Dict[str, Any]) -> Dict[str, Any]:
 
     target = params.get("target", "all_vertical_edges")
     edge_collection = adsk.core.ObjectCollection.create()
+    target_tokens = set(target) if isinstance(target, list) else None
 
-    # Collect target edges
     for b in root_comp.bRepBodies:
         for edge in b.edges:
             if target == "all_vertical_edges":
-                # Check if edge is approximately vertical (Z direction)
                 start_pt = edge.startVertex.geometry
                 end_pt = edge.endVertex.geometry
                 dx = abs(start_pt.x - end_pt.x)
@@ -190,8 +217,19 @@ def apply_fillet(params: Dict[str, Any]) -> Dict[str, Any]:
                 dz = abs(start_pt.z - end_pt.z)
                 if dx < 1e-4 and dy < 1e-4 and dz > 1e-4:
                     edge_collection.add(edge)
-            else:
+            elif target == "all_horizontal_edges":
+                start_pt = edge.startVertex.geometry
+                end_pt = edge.endVertex.geometry
+                if abs(start_pt.z - end_pt.z) < 1e-4:
+                    edge_collection.add(edge)
+            elif target == "all_edges":
                 edge_collection.add(edge)
+            elif target_tokens is not None:
+                if str(edge.tempId) in target_tokens or edge.entityToken in target_tokens:
+                    edge_collection.add(edge)
+            else:
+                if str(edge.tempId) == str(target) or edge.entityToken == str(target):
+                    edge_collection.add(edge)
 
     if edge_collection.count == 0:
         raise EntityNotFoundError(entity_token=str(target), tool="apply_fillet")

@@ -10,7 +10,7 @@ import logging
 import threading
 import uuid
 from typing import Dict, Any, Optional, Callable
-from .errors import PARSE_ERROR, OPERATION_TIMEOUT
+from .errors import PARSE_ERROR, INVALID_REQUEST, OPERATION_TIMEOUT
 
 logger = logging.getLogger("CADPilotBridge.Server")
 
@@ -32,7 +32,10 @@ class BridgeRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         """Processes JSON-RPC POST requests."""
-        content_length = int(self.headers.get("Content-Length", 0))
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            content_length = 0
         raw_body = self.rfile.read(content_length)
 
         try:
@@ -45,6 +48,18 @@ class BridgeRequestHandler(http.server.BaseHTTPRequestHandler):
                     "message": f"Parse error: Invalid JSON received ({str(e)})."
                 },
                 "id": None
+            }, status_code=400)
+            return
+
+        if not isinstance(payload, dict) or payload.get("jsonrpc") != "2.0":
+            req_id = payload.get("id") if isinstance(payload, dict) else None
+            self._send_json({
+                "jsonrpc": "2.0",
+                "error": {
+                    "code": INVALID_REQUEST,
+                    "message": "Invalid JSON-RPC 2.0 request: expected JSON object with 'jsonrpc': '2.0'."
+                },
+                "id": req_id
             }, status_code=400)
             return
 
@@ -66,6 +81,8 @@ class BridgeRequestHandler(http.server.BaseHTTPRequestHandler):
 
 class CADPilotServer(http.server.ThreadingHTTPServer):
     """Custom HTTPServer maintaining request synchronization across threads."""
+
+    allow_reuse_address = True
 
     def __init__(
         self,

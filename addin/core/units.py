@@ -30,6 +30,16 @@ def cm_to_mm(val_cm: float) -> float:
     return float(val_cm) * MM_PER_CM
 
 
+def area_cm2_to_mm2(area_cm2: float) -> float:
+    """Convert area from cm^2 (Fusion 360 internal) to mm^2 (API / Agent)."""
+    return float(area_cm2) * (MM_PER_CM ** 2)
+
+
+def vol_cm3_to_mm3(vol_cm3: float) -> float:
+    """Convert volume from cm^3 (Fusion 360 internal) to mm^3 (API / Agent)."""
+    return float(vol_cm3) * (MM_PER_CM ** 3)
+
+
 def deg_to_rad(deg: float) -> float:
     """Convert degrees to radians."""
     return math.radians(float(deg))

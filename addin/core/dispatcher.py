@@ -1,5 +1,6 @@
 """Main-thread Request Dispatcher for CADPilot Bridge."""
 
+import time
 from typing import Dict, Any, Callable
 from .errors import (
     METHOD_NOT_FOUND,
@@ -24,6 +25,7 @@ class ToolDispatcher:
 
     def __init__(self):
         self._tools: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {}
+        self._metrics: Dict[str, Dict[str, Any]] = {}
         self._register_default_tools()
 
     def _register_default_tools(self):
@@ -35,6 +37,19 @@ class ToolDispatcher:
         self.register("apply_fillet", apply_fillet)
         self.register("export_cad", export_cad)
         self.register("inspect_brep", inspect_brep)
+        self.register("get_metrics", self._get_metrics)
+
+    def _get_metrics(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Return per-tool execution counts, errors, and average latency in ms."""
+        summary = {}
+        for name, m in self._metrics.items():
+            calls = m["calls"]
+            summary[name] = {
+                "calls": calls,
+                "errors": m["errors"],
+                "avg_time_ms": round(m["total_time_ms"] / calls, 3) if calls > 0 else 0.0,
+            }
+        return {"status": "success", "metrics": summary}
 
     def register(self, method_name: str, handler: Callable[[Dict[str, Any]], Dict[str, Any]]):
         """Register a tool handler function."""
@@ -45,6 +60,16 @@ class ToolDispatcher:
 
         MUST be invoked on Fusion 360's main UI thread.
         """
+        if not isinstance(request_payload, dict):
+            return {
+                "jsonrpc": "2.0",
+                "error": {
+                    "code": INVALID_REQUEST,
+                    "message": "Invalid JSON-RPC request: payload must be a JSON object."
+                },
+                "id": None
+            }
+
         req_id = request_payload.get("id")
         method = request_payload.get("method")
         params = request_payload.get("params", {})
@@ -55,6 +80,16 @@ class ToolDispatcher:
                 "error": {
                     "code": INVALID_REQUEST,
                     "message": "Invalid JSON-RPC request: 'method' must be a non-empty string."
+                },
+                "id": req_id
+            }
+
+        if not isinstance(params, dict):
+            return {
+                "jsonrpc": "2.0",
+                "error": {
+                    "code": INVALID_REQUEST,
+                    "message": "Invalid JSON-RPC request: 'params' must be a JSON object."
                 },
                 "id": req_id
             }
@@ -72,15 +107,24 @@ class ToolDispatcher:
                 "id": req_id
             }
 
+        m_stats = self._metrics.setdefault(method, {"calls": 0, "errors": 0, "total_time_ms": 0.0})
+        t0 = time.perf_counter()
         try:
             handler = self._tools[method]
             result = handler(params)
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            m_stats["calls"] += 1
+            m_stats["total_time_ms"] += elapsed_ms
             return {
                 "jsonrpc": "2.0",
                 "result": result,
                 "id": req_id
             }
         except Exception as exc:
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            m_stats["calls"] += 1
+            m_stats["errors"] += 1
+            m_stats["total_time_ms"] += elapsed_ms
             err_dict = format_exception_for_agent(exc, tool_name=method)
             return {
                 "jsonrpc": "2.0",

@@ -102,6 +102,18 @@ class InvalidParamsError(BridgeError):
         )
 
 
+class NoActiveDesignError(BridgeError):
+    """Raised when no active Fusion 360 design document is open."""
+
+    def __init__(self, tool: Optional[str] = None):
+        super().__init__(
+            code=NO_ACTIVE_DESIGN,
+            message="No active Fusion 360 design document.",
+            hint="Call 'reset_design' to initialize a clean design document before modeling.",
+            tool=tool,
+        )
+
+
 def format_exception_for_agent(exc: Exception, tool_name: Optional[str] = None) -> Dict[str, Any]:
     """Wraps arbitrary Python or adsk exceptions into structured JSON-RPC error dicts."""
     if isinstance(exc, BridgeError):

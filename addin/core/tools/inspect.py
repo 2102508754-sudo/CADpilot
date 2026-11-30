@@ -5,7 +5,7 @@ hole geometries) for Bibhukesh's reflection and verification pipeline.
 """
 
 from typing import Dict, Any, List
-from ..units import cm_to_mm, bounding_box_cm_to_mm
+from ..units import cm_to_mm, area_cm2_to_mm2, vol_cm3_to_mm3, bounding_box_cm_to_mm
 
 try:
     import adsk.core
@@ -45,10 +45,8 @@ def inspect_brep(params: Dict[str, Any]) -> Dict[str, Any]:
 
         # Physical properties
         props = body.physicalProperties
-        vol_cm3 = props.volume
-        area_cm2 = props.area
-        vol_mm3 = vol_cm3 * 1000.0   # 1 cm^3 = 1000 mm^3
-        area_mm2 = area_cm2 * 100.0  # 1 cm^2 = 100 mm^2
+        vol_mm3 = vol_cm3_to_mm3(props.volume)
+        area_mm2 = area_cm2_to_mm2(props.area)
 
         # Bounding box
         bbox = body.boundingBox

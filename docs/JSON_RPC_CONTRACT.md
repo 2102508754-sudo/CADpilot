@@ -109,9 +109,9 @@ Clears the active design document or creates a fresh untitled document. Essentia
 ### 4.2 Geometry & Feature Methods
 
 #### `create_sketch`
-Creates a sketch on a primary plane (`xy`, `xz`, `yz`) or an existing planar face. Creates 2D shapes (rectangles, circles, lines).
+Creates a sketch on a primary plane (`xy`, `xz`, `yz`), `"top"` planar face, or an existing planar face token. Creates 2D shapes (rectangles, circles, polygons).
 * **Params:**
-  * `plane`: `"xy"` | `"xz"` | `"yz"` | `"<face_token>"`
+  * `plane`: `"xy"` | `"xz"` | `"yz"` | `"top"` | `"<face_token>"`
   * `shapes`: Array of shape objects:
     * **Centered Rectangle:**
       `{"type": "rectangle", "center": [x, y], "width": float, "height": float}`
@@ -119,6 +119,8 @@ Creates a sketch on a primary plane (`xy`, `xz`, `yz`) or an existing planar fac
       `{"type": "rectangle", "corner1": [x1, y1], "corner2": [x2, y2]}`
     * **Circle:**
       `{"type": "circle", "center": [x, y], "diameter": float}`
+    * **Polygon (for L-brackets / gussets):**
+      `{"type": "polygon", "points": [[x1, y1], [x2, y2], [x3, y3], ...]}`
 * **Result:**
   ```json
   {
@@ -181,9 +183,9 @@ Creates a round hole or pattern of holes through or to a depth on a target face.
   ```
 
 #### `apply_fillet`
-Applies a round fillet to specified edges or all exterior vertical edges.
+Applies a round fillet to specified edges or edge groups.
 * **Params:**
-  * `target`: `"all_vertical_edges"` | `"body_1:edge_0"` | array of edge tokens
+  * `target`: `"all_vertical_edges"` | `"all_horizontal_edges"` | `"all_edges"` | `"body_1:edge_0"` | array of edge tokens
   * `radius`: (float, mm) fillet radius
 * **Result:**
   ```json
@@ -239,6 +241,19 @@ Exports the current 3D design to STEP, STL, or F3D file on disk.
     "format": "step",
     "output_path": "/path/to/exported_part.step",
     "file_size_bytes": 14200
+  }
+  ```
+
+#### `get_metrics`
+Returns per-tool execution counts, error counts, and average latency (ms) collected by the bridge dispatcher for Phase 6 benchmarking.
+* **Params:** none (`{}`)
+* **Result:**
+  ```json
+  {
+    "status": "success",
+    "metrics": {
+      "create_sketch": {"calls": 10, "errors": 0, "avg_time_ms": 12.4}
+    }
   }
   ```
 

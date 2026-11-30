@@ -2,7 +2,7 @@
 
 import os
 from typing import Dict, Any
-from ..errors import InvalidParamsError, BridgeError, EXPORT_FAILED
+from ..errors import InvalidParamsError, BridgeError, NoActiveDesignError, EXPORT_FAILED
 
 try:
     import adsk.core
@@ -25,7 +25,7 @@ def export_cad(params: Dict[str, Any]) -> Dict[str, Any]:
     app = adsk.core.Application.get()
     design = adsk.fusion.Design.cast(app.activeProduct)
     if not design:
-        raise RuntimeError("No active design available to export.")
+        raise NoActiveDesignError(tool="export_cad")
 
     fmt = str(params.get("format", "step")).lower()
     output_path = params.get("output_path", "")
@@ -79,6 +79,8 @@ def export_cad(params: Dict[str, Any]) -> Dict[str, Any]:
             "file_size_bytes": file_size
         }
 
+    except BridgeError:
+        raise
     except Exception as e:
         raise BridgeError(
             code=EXPORT_FAILED,

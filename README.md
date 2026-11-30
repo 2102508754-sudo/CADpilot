@@ -10,10 +10,10 @@ The **Fusion Bridge** is the execution engine for CADPilot. It connects an AI ag
 |---|---|---|---|
 | ✅ | **Phase 0** | Nov 3–5 | Environment setup, Add-In skeleton, stdlib HTTP transport |
 | ✅ | **Phase 1** | Nov 4–8 | Main-thread `CustomEvent` dispatch, JSON-RPC contract, mock bridge |
-| 🟡 | **Phase 2** | Nov 8–15 | Tools (`sketch`, `extrude`, `cut_hole`, `fillet`, `export`, `inspect_brep`) — code written, mock-tested; live Fusion testing pending |
-| 🟡 | **Phase 3** | Nov 13–17 | Structured errors + reflection done in code; live `adsk` testing + timeout guards pending |
-| ⬜ | **Phase 4** | Nov 15–20 | LangGraph integration (with Abhijit), NEMA 17 test prompt |
-| ⬜ | **Phase 5** | Nov 18–24 | Part families (Mounting plate, L-bracket, Standoff) |
+| 🟡 | **Phase 2** | Nov 8–15 | Bridge tools (`sketch` w/ `polygon`, `extrude`, `cut_hole`, `fillet`, `export`, `inspect_brep`, `get_metrics`) **complete on Bridge & Mock**; live Fusion run & Bibhukesh UI pending |
+| 🟡 | **Phase 3** | Nov 13–17 | Bridge error hierarchy (`NoActiveDesignError`, `InvalidParamsError`, `GeometryError`), timeout guards, `reset_design` recovery & Agent reflection **complete**; live `adsk` run & Bibhukesh suite pending |
+| ⬜ | **Phase 4** | Nov 15–20 | Live Fusion 360 Add-In session & NEMA 17 end-to-end run |
+| 🟡 | **Phase 5** | Nov 18–24 | Bridge L-bracket (`polygon` + `join`), gusset & standoff support **complete**; Agent recipes & Bibhukesh batch eval pending |
 | ⬜ | **Phase 6** | Nov 20–25 | 30-prompt evaluation & one-shot baseline (with Bibhukesh) |
 | ⬜ | **Phase 7** | Nov 25–27 | Code freeze, report, viva prep |
 
@@ -57,9 +57,9 @@ The **Fusion Bridge** is the execution engine for CADPilot. It connects an AI ag
 | **Nov 9** | Jaidev + Abhijit | - [x] Implement native `create_sketch` in Fusion (rectangles, circles, plane selection) and verify profile output. | - [x] Implement agent observation parser (storing sketch IDs and profile tokens into LangGraph state). | - [ ] Build Streamlit UI wireframe (prompt input, step-by-step progress monitor, 3D placeholder). | - [ ] `create_sketch` tested |
 | **Nov 10** | Jaidev + Abhijit | - [x] Implement native `extrude_profile` (distance, new_body vs cut vs join) and bounding box updates. | - [x] Wire basic end-to-end loop (Prompt $\rightarrow$ Spec $\rightarrow$ Plan $\rightarrow$ Sketch $\rightarrow$ Extrude) on Mock Bridge. | - [ ] Draft benchmark prompts 11–20 (90-degree L-brackets with gussets & fillets). | - [ ] Base solid generation works |
 | **Nov 11** | Jaidev + Abhijit | - [x] Implement native `cut_hole` (planar face selection, circular cut extrusions, through/blind depths). | - [x] Add multi-hole pattern planner (linear arrays, pitch-circle diameters, symmetric bolt patterns). | - [ ] Implement `inspect_brep` cylindrical feature analyzer (extracting hole radii, origins, and axes). | - [ ] Hole patterns functional |
-| **Nov 12** | **Bibhukesh** | - [x] ~~Implement native `apply_fillet`~~ (already written). **TEST on live Fusion if available.** | - [x] ~~Update state schema~~ (already done in merged PR). **Help Bibhukesh onboard.** | - [ ] **🔴 CATCH-UP DAY 1:** Draft first 15 benchmark prompts + build Streamlit UI wireframe. | - [ ] Bibhukesh catches up |
-| **Nov 13** | **Bibhukesh** | - [x] ~~Implement native `export_cad`~~ (already written). **Write integration tests for fillet + export flows.** | - [x] ~~Add Export Node~~ (already done). **Write agent integration test for full NEMA 17 on mock.** | - [ ] **🔴 CATCH-UP DAY 2:** Complete prompts 16–30 + implement validation rule engine (volume, hole count checks). | - [ ] Benchmark prompts ready |
-| **Nov 14** | **Jaidev** | - [x] ~~Implement native `inspect_brep`~~ (already written). **Verify all 6 tools pass standalone Python client tests.** | - [ ] Execute full Happy Path loop on Mock Bridge for NEMA 17 plate sequence end-to-end. | - [ ] Connect validation harness to Mock Bridge `inspect_brep` output; verify metric calculations. | - [ ] 🎯 **Full Tool Suite Scaffolded** |
+| **Nov 12** | **Bibhukesh** | - [x] Implemented `apply_fillet` (`all_vertical_edges`, `all_horizontal_edges`, `all_edges`, token lists) + `NoActiveDesignError` guards. | - [x] ~~Update state schema~~ (already done in merged PR). **Help Bibhukesh onboard.** | - [ ] **🔴 CATCH-UP DAY 1:** Draft first 15 benchmark prompts + build Streamlit UI wireframe. | - [ ] Bibhukesh catches up |
+| **Nov 13** | **Bibhukesh** | - [x] Implemented `export_cad` (`BridgeError` propagation fix) + `get_metrics` telemetry + validation tests. | - [x] ~~Add Export Node~~ (already done). **Write agent integration test for full NEMA 17 on mock.** | - [ ] **🔴 CATCH-UP DAY 2:** Complete prompts 16–30 + implement validation rule engine (volume, hole count checks). | - [ ] Benchmark prompts ready |
+| **Nov 14** | **Jaidev** | - [x] Implemented `inspect_brep`, centralized `area_cm2_to_mm2`/`vol_cm3_to_mm3` in `units.py`, and verified all tools + client CLI. | - [x] Full Happy Path loop on Mock Bridge for NEMA 17 plate sequence end-to-end. | - [ ] Connect validation harness to Mock Bridge `inspect_brep` output; verify metric calculations. | - [ ] 🎯 **Full Tool Suite Scaffolded** |
 
 ---
 
@@ -70,9 +70,9 @@ The **Fusion Bridge** is the execution engine for CADPilot. It connects an AI ag
 
 | Date | Lead | Jaidev Basandrai (Bridge) | Abhijit Saha (Agent Core) | Bibhukesh Medhi (Validation & UI) | Milestone |
 |---|---|---|---|---|---|
-| **Nov 15** | **Jaidev** | - [x] ~~Wrap `adsk` exceptions into structured errors~~ (already in `errors.py`). **Test against real `adsk` exceptions in live Fusion.** | - [x] ~~Implement Reflection Node~~ (already in `reflection.py`). **Tune self-correction heuristics on mock failures.** | - [ ] Implement retry counter tracking ($\le 3$ attempts) and error taxonomy categorization in evaluation harness. | - [ ] Structured hints active |
-| **Nov 16** | **Jaidev** | - [ ] Harden `reset_design` for clean post-failure recovery; implement 30-second main-thread timeout guards. | - [ ] Add parameter-level self-correction heuristics (e.g. automatically decrementing fillet radius on error). | - [ ] Build test suite for deliberate error injection (oversized fillets, out-of-bounds hole coordinates). | - [ ] Fault recovery verified |
-| **Nov 17** | **Abhijit** | - [ ] Test bridge robustness against repeated intentionally malformed calls and sudden resets. | - [ ] Verify LangGraph autonomous recovery (agent corrects bad fillet on 2nd attempt without user input). | - [ ] Integrate reflection logs and live retry status into the Streamlit UI dashboard. | - [ ] 🎯 **Self-Correction Working** |
+| **Nov 15** | **Jaidev** | - [x] Wrapped `adsk` exceptions (`NoActiveDesignError`, `GeometryError`, `InvalidParamsError`, `EntityNotFoundError`) with actionable `data.hint` fields. | - [x] ~~Implement Reflection Node~~ (already in `reflection.py`). **Tune self-correction heuristics on mock failures.** | - [ ] Implement retry counter tracking ($\le 3$ attempts) and error taxonomy categorization in evaluation harness. | - [ ] Structured hints active |
+| **Nov 16** | **Jaidev** | - [x] Hardened `reset_design` fallback (features, bodies, sketches) + verified 30s main-thread timeout guard (`OPERATION_TIMEOUT` `-32001`) & `allow_reuse_address`. | - [ ] Add parameter-level self-correction heuristics (e.g. automatically decrementing fillet radius on error). | - [ ] Build test suite for deliberate error injection (oversized fillets, out-of-bounds hole coordinates). | - [ ] Fault recovery verified |
+| **Nov 17** | **Abhijit** | - [x] Verified bridge robustness against malformed JSON-RPC payloads, out-of-bounds holes, invalid exports, and immediate post-failure `reset_design` (`tests/test_mock_bridge.py`). | - [ ] Verify LangGraph autonomous recovery (agent corrects bad fillet on 2nd attempt without user input). | - [ ] Integrate reflection logs and live retry status into the Streamlit UI dashboard. | - [ ] 🎯 **Self-Correction Working** |
 
 ---
 
@@ -90,8 +90,8 @@ The **Fusion Bridge** is the execution engine for CADPilot. It connects an AI ag
 
 | Date | Lead | Jaidev Basandrai (Bridge) | Abhijit Saha (Agent Core) | Bibhukesh Medhi (Validation & UI) | Milestone |
 |---|---|---|---|---|---|
-| **Nov 21** | **Jaidev + Abhijit** | - [ ] Add bridge support for 90-degree L-bracket operations (multi-face sketches, gusset features). | - [ ] Build agent planning recipes for L-brackets with corner fillets and mounting slots. | - [ ] Execute evaluation batch on Part Family 1 (10 Mounting Plate prompts); log retry counts. | - [ ] Part Family 1 benchmarked |
-| **Nov 22** | **Bibhukesh + Abhijit** | - [ ] Add bridge support for cylindrical standoffs / spacers (revolve/circular extrusion and tapped bores). | - [ ] Build agent planning recipes for cylindrical spacers; handle parameter edge cases. | - [ ] Execute evaluation batch on Part Family 2 (10 L-Bracket prompts); log retry counts. | - [ ] Part Family 2 benchmarked |
+| **Nov 21** | **Jaidev + Abhijit** | - [x] Added bridge support for 90-degree L-brackets & gussets (`polygon` sketches, `join` extrusions, `face`-aware `cut_hole`, `lbracket` CLI flow). | - [ ] Build agent planning recipes for L-brackets with corner fillets and mounting slots. | - [ ] Execute evaluation batch on Part Family 1 (10 Mounting Plate prompts); log retry counts. | - [ ] Part Family 1 benchmarked |
+| **Nov 22** | **Bibhukesh + Abhijit** | - [x] Bridge supports cylindrical standoffs / spacers (`circle` sketches, `extrude_profile`, `cut_hole` on `top` face). | - [ ] Build agent planning recipes for cylindrical spacers; handle parameter edge cases. | - [ ] Execute evaluation batch on Part Family 2 (10 L-Bracket prompts); log retry counts. | - [ ] Part Family 2 benchmarked |
 
 ---
 
@@ -241,7 +241,13 @@ python3 client/test_client.py reset
 # Run the complete NEMA 17 plate integration scenario
 python3 client/test_client.py nema17
 
-# Run all test assertions
+# Run the 90-degree L-bracket integration scenario
+python3 client/test_client.py lbracket
+
+# Inspect bridge tool latency & error metrics
+python3 client/test_client.py metrics
+
+# Run all test assertions (27 tests)
 python3 -m unittest discover -s tests
 ```
 

@@ -52,12 +52,14 @@ def reset_design(params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
             if not save_existing:
                 doc.close(False)
         except Exception:
-            # Fallback: remove all bodies/sketches in the current design component
+            # Fallback: remove all bodies/features/sketches in the current design component
             design = adsk.fusion.Design.cast(app.activeProduct)
             if design:
                 root_comp = design.rootComponent
                 for feat in reversed(list(root_comp.features)):
                     feat.deleteMe()
+                for body in reversed(list(root_comp.bRepBodies)):
+                    body.deleteMe()
                 for sk in reversed(list(root_comp.sketches)):
                     sk.deleteMe()
 
