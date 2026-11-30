@@ -255,7 +255,7 @@ class TestNativeFilletAndExportStubbedDispatcher(unittest.TestCase):
         })
         self.assertEqual(resp_missing["error"]["code"], INVALID_PARAMS)
 
-        # Unsupported format -> EXPORT_FAILED
+        # Unsupported format -> INVALID_PARAMS
         with tempfile.TemporaryDirectory() as tmpdir:
             resp_bad_fmt = self.dispatcher.dispatch({
                 "jsonrpc": "2.0",
@@ -263,7 +263,7 @@ class TestNativeFilletAndExportStubbedDispatcher(unittest.TestCase):
                 "params": {"format": "obj", "output_path": os.path.join(tmpdir, "part.obj")},
                 "id": 11,
             })
-            self.assertEqual(resp_bad_fmt["error"]["code"], EXPORT_FAILED)
+            self.assertEqual(resp_bad_fmt["error"]["code"], INVALID_PARAMS)
 
             # STL with 0 bodies -> EXPORT_FAILED
             self._install_stub(body_count=0)
