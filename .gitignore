@@ -6,5 +6,3 @@ __pycache__/
 *.f3d
 .DS_Store
 
-# AI context documentation
-AI_CONTEXT.md
