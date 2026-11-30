@@ -22,49 +22,118 @@ def generate_cad_plan(spec: TaskSpec) -> CADPlan:
     ))
     step_idx += 1
 
-    # Step 2: Base Sketch
-    plane = spec.base_plane or "xy"
-    shapes = []
-    if spec.shape_type == "circle":
-        shapes.append({
-            "type": "circle",
-            "center": spec.center,
-            "diameter": spec.dimensions.get("diameter", 50.0)
-        })
-        desc = f"Create base circular sketch (dia {spec.dimensions.get('diameter', 50.0)}mm)"
+    # Step 2 & 3: Base Geometry Generation (Part-family specific)
+    if spec.part_type == "l_bracket":
+        leg1 = spec.dimensions.get("leg1", 50.0)
+        leg2 = spec.dimensions.get("leg2", 50.0)
+        width = spec.dimensions.get("width", 30.0)
+        thickness = spec.dimensions.get("thickness", 4.0)
+
+        # Base horizontal leg
+        steps.append(PlanStep(
+            step_index=step_idx,
+            tool="create_sketch",
+            params={
+                "plane": "xy",
+                "shapes": [{"type": "rectangle", "corner1": [0.0, 0.0], "corner2": [leg2, width]}]
+            },
+            description=f"Create horizontal base leg sketch ({leg2}mm x {width}mm)"
+        ))
+        step_idx += 1
+
+        steps.append(PlanStep(
+            step_index=step_idx,
+            tool="extrude_profile",
+            params={"profile_id": "all", "distance": thickness, "operation": "new_body"},
+            description=f"Extrude horizontal base leg by {thickness}mm"
+        ))
+        step_idx += 1
+
+        # Vertical flange
+        steps.append(PlanStep(
+            step_index=step_idx,
+            tool="create_sketch",
+            params={
+                "plane": "yz",
+                "shapes": [{"type": "rectangle", "corner1": [0.0, thickness], "corner2": [width, leg1]}]
+            },
+            description=f"Create vertical flange sketch ({width}mm x {leg1 - thickness}mm)"
+        ))
+        step_idx += 1
+
+        steps.append(PlanStep(
+            step_index=step_idx,
+            tool="extrude_profile",
+            params={"profile_id": "all", "distance": thickness, "operation": "join"},
+            description=f"Extrude and join vertical flange by {thickness}mm"
+        ))
+        step_idx += 1
+
+    elif spec.part_type == "standoff":
+        od = spec.dimensions.get("outer_diameter", spec.dimensions.get("diameter", 10.0))
+        height = spec.dimensions.get("height", spec.dimensions.get("thickness", 15.0))
+
+        steps.append(PlanStep(
+            step_index=step_idx,
+            tool="create_sketch",
+            params={
+                "plane": "xy",
+                "shapes": [{"type": "circle", "center": [0.0, 0.0], "diameter": od}]
+            },
+            description=f"Create base circular sketch for standoff (dia {od}mm)"
+        ))
+        step_idx += 1
+
+        steps.append(PlanStep(
+            step_index=step_idx,
+            tool="extrude_profile",
+            params={"profile_id": "all", "distance": height, "operation": "new_body"},
+            description=f"Extrude standoff cylinder by {height}mm"
+        ))
+        step_idx += 1
+
     else:
-        # Default rectangular
-        w = spec.dimensions.get("width", 42.3)
-        h = spec.dimensions.get("height", 42.3)
-        shapes.append({
-            "type": "rectangle",
-            "center": spec.center,
-            "width": w,
-            "height": h
-        })
-        desc = f"Create base rectangular sketch ({w}mm x {h}mm)"
+        # Default mounting plate (rectangular or circular)
+        plane = spec.base_plane or "xy"
+        shapes = []
+        if spec.shape_type == "circle":
+            shapes.append({
+                "type": "circle",
+                "center": spec.center,
+                "diameter": spec.dimensions.get("diameter", 50.0)
+            })
+            desc = f"Create base circular sketch (dia {spec.dimensions.get('diameter', 50.0)}mm)"
+        else:
+            w = spec.dimensions.get("width", 42.3)
+            h = spec.dimensions.get("height", 42.3)
+            shapes.append({
+                "type": "rectangle",
+                "center": spec.center,
+                "width": w,
+                "height": h
+            })
+            desc = f"Create base rectangular sketch ({w}mm x {h}mm)"
 
-    steps.append(PlanStep(
-        step_index=step_idx,
-        tool="create_sketch",
-        params={"plane": plane, "shapes": shapes},
-        description=desc
-    ))
-    step_idx += 1
+        steps.append(PlanStep(
+            step_index=step_idx,
+            tool="create_sketch",
+            params={"plane": plane, "shapes": shapes},
+            description=desc
+        ))
+        step_idx += 1
 
-    # Step 3: Extrude Solid
-    thickness = spec.dimensions.get("thickness", 4.0)
-    steps.append(PlanStep(
-        step_index=step_idx,
-        tool="extrude_profile",
-        params={
-            "profile_id": "all",
-            "distance": thickness,
-            "operation": "new_body"
-        },
-        description=f"Extrude base profile by {thickness}mm to create solid body"
-    ))
-    step_idx += 1
+        thickness = spec.dimensions.get("thickness", 4.0)
+        steps.append(PlanStep(
+            step_index=step_idx,
+            tool="extrude_profile",
+            params={
+                "profile_id": "all",
+                "distance": thickness,
+                "operation": "new_body"
+            },
+            description=f"Extrude base profile by {thickness}mm to create solid body"
+        ))
+        step_idx += 1
 
     # Step 4: Hole Cutting Operations
     for h_idx, hole in enumerate(spec.holes, 1):

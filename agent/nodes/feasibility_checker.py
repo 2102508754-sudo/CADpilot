@@ -30,7 +30,41 @@ def check_geometric_feasibility(spec: TaskSpec) -> FeasibilityReport:
         errors.append(f"Invalid plate thickness: {thickness}mm (must be > 0.0mm).")
         hints.append("Set thickness to a positive value (e.g. >= 2.0mm).")
 
-    if shape == "circle":
+    if spec.part_type == "l_bracket":
+        leg1 = dims.get("leg1", 0.0)
+        leg2 = dims.get("leg2", 0.0)
+        width = dims.get("width", 0.0)
+        if leg1 <= thickness or leg2 <= thickness:
+            errors.append(f"L-bracket legs ({leg1}mm, {leg2}mm) must exceed wall thickness ({thickness}mm).")
+            hints.append("Increase leg lengths to exceed wall thickness.")
+        if width <= 0.0:
+            errors.append(f"Invalid L-bracket width: {width}mm.")
+            hints.append("Set width to a positive value.")
+        return FeasibilityReport(
+            is_feasible=(len(errors) == 0),
+            errors=errors,
+            warnings=warnings,
+            remediation_hints=hints
+        )
+
+    elif spec.part_type == "standoff":
+        od = dims.get("outer_diameter", dims.get("diameter", 0.0))
+        h = dims.get("height", dims.get("thickness", 0.0))
+        if od <= 0.0 or h <= 0.0:
+            errors.append(f"Invalid standoff dimensions (od={od}mm, height={h}mm).")
+            hints.append("Ensure outer diameter and height are positive.")
+        for idx, hole in enumerate(spec.holes, 1):
+            if hole.diameter >= od:
+                errors.append(f"Standoff bore #{idx} ({hole.diameter}mm) exceeds outer diameter ({od}mm).")
+                hints.append("Reduce bore diameter below standoff outer diameter.")
+        return FeasibilityReport(
+            is_feasible=(len(errors) == 0),
+            errors=errors,
+            warnings=warnings,
+            remediation_hints=hints
+        )
+
+    elif shape == "circle":
         diameter = dims.get("diameter", 0.0)
         if diameter <= 0.0:
             errors.append(f"Invalid plate diameter: {diameter}mm (must be > 0.0mm).")
@@ -159,7 +193,13 @@ def feasibility_checker_node(state: CADState) -> CADState:
             state["status"] = "planning"
         else:
             state["status"] = "reflecting"
-            state["error"] = f"Geometric feasibility violation: {'; '.join(report.errors)}"
+            err_msg = f"Geometric feasibility violation: {'; '.join(report.errors)}"
+            state["error"] = err_msg
+            if "reflection" not in state or not state["reflection"]:
+                state["reflection"] = {}
+            state["reflection"]["last_error_tool"] = "feasibility_checker"
+            state["reflection"]["last_error_message"] = err_msg
+            state["reflection"]["last_error_hint"] = "; ".join(report.remediation_hints)
     except Exception as e:
         state["error"] = f"Feasibility check error: {str(e)}"
         state["status"] = "failed"
