@@ -51,6 +51,7 @@ def run_oneshot_baseline_prompt(
     prompt_entry: Dict[str, Any],
     endpoint_url: str = "mock",
     volume_tolerance_pct: Optional[float] = None,
+    force_execute: bool = False,
 ) -> BenchmarkRunResult:
     """Execute a prompt in one-shot mode (no feasibility checker, no reflection retries)."""
     pid = str(prompt_entry.get("id", "CUSTOM"))
@@ -60,7 +61,7 @@ def run_oneshot_baseline_prompt(
     readiness = str(prompt_entry.get("execution_readiness", "ready"))
     expected_outcome = dict(prompt_entry.get("expected_outcome", {}))
 
-    if readiness == "phase5_pending":
+    if readiness == "phase5_pending" and not force_execute:
         msg = f"Prompt {pid} ({part_family}) is pending Phase 5 agent support."
         return BenchmarkRunResult(
             prompt_id=pid,
@@ -149,7 +150,11 @@ def run_oneshot_baseline_prompt(
             notes=err_msg,
         )
 
-    report = ValidationEngine().validate(final_output.get("brep"), expected_outcome)
+    report = ValidationEngine().validate(
+        final_output.get("brep"),
+        expected_outcome,
+        check_hole_geometries=(part_family != "l_bracket"),
+    )
     return BenchmarkRunResult(
         prompt_id=pid,
         title=title,
@@ -207,7 +212,7 @@ def _summarize_runs(runs: List[BenchmarkRunResult]) -> Dict[str, Any]:
 def run_comparative_evaluation(
     prompts: Optional[List[Dict[str, Any]]] = None,
     endpoint_url: str = "mock",
-    include_pending: bool = False,
+    include_pending: bool = True,
 ) -> Dict[str, Any]:
     """Run closed-loop CADPilotAgent vs one-shot baseline across benchmark prompts."""
     if prompts is None:
@@ -219,8 +224,8 @@ def run_comparative_evaluation(
     for entry in prompts:
         if not include_pending and entry.get("execution_readiness") == "phase5_pending":
             continue
-        agent_runs.append(run_benchmark_prompt(entry, endpoint_url=endpoint_url))
-        baseline_runs.append(run_oneshot_baseline_prompt(entry, endpoint_url=endpoint_url))
+        agent_runs.append(run_benchmark_prompt(entry, endpoint_url=endpoint_url, force_execute=include_pending))
+        baseline_runs.append(run_oneshot_baseline_prompt(entry, endpoint_url=endpoint_url, force_execute=include_pending))
 
     bridge_metrics: Dict[str, Any] = {}
     try:

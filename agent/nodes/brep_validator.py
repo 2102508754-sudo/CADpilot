@@ -36,14 +36,37 @@ def validate_brep_geometry(spec: TaskSpec, brep_result: Dict[str, Any]) -> Dict[
     dims = spec.dimensions
     bbox = brep_result.get("overall_bounding_box", {}).get("dimensions", [0.0, 0.0, 0.0])
 
-    if spec.shape_type == "circle":
-        expected_diam = dims.get("diameter", 50.0)
+    if spec.shape_type == "l_profile" or spec.part_type == "l_bracket":
+        leg1 = dims.get("leg1", 50.0)
+        leg2 = dims.get("leg2", 50.0)
+        width = dims.get("width", 30.0)
         expected_thick = dims.get("thickness", 4.0)
+        if abs(bbox[0] - leg2) > 0.5:
+            discrepancies.append(f"Base leg X {bbox[0]}mm deviates from expected {leg2}mm.")
+        if abs(bbox[1] - width) > 0.5:
+            discrepancies.append(f"Bracket width Y {bbox[1]}mm deviates from expected {width}mm.")
+        if abs(bbox[2] - leg1) > 0.5:
+            discrepancies.append(f"Vertical leg Z {bbox[2]}mm deviates from expected {leg1}mm.")
+        base_vol = (leg2 * width * expected_thick) + (max(0.0, leg1 - expected_thick) * width * expected_thick)
+        g_count = int(dims.get("gusset_count", 0))
+        if g_count > 0:
+            g_size = float(dims.get("gusset_size", 20.0))
+            g_thick = float(dims.get("gusset_thickness", expected_thick))
+            base_vol += g_count * 0.5 * g_size * g_size * g_thick
+    elif spec.shape_type == "circle":
+        expected_diam = dims.get("outer_diameter", dims.get("diameter", 50.0))
+        expected_thick = dims.get("height", dims.get("thickness", 4.0))
         if abs(bbox[0] - expected_diam) > 0.5 or abs(bbox[1] - expected_diam) > 0.5:
             warnings.append(f"Bounding box diameter [{bbox[0]}, {bbox[1]}] deviates from expected {expected_diam}mm.")
         if abs(bbox[2] - expected_thick) > 0.5:
             discrepancies.append(f"Bounding box thickness {bbox[2]}mm deviates from expected {expected_thick}mm.")
-        base_vol = math.pi * ((expected_diam / 2.0) ** 2) * expected_thick
+        if "base_diameter" in dims and "boss_diameter" in dims:
+            base_vol = (
+                math.pi * ((dims["base_diameter"] / 2.0) ** 2) * dims["base_height"]
+                + math.pi * ((dims["boss_diameter"] / 2.0) ** 2) * dims["boss_height"]
+            )
+        else:
+            base_vol = math.pi * ((expected_diam / 2.0) ** 2) * expected_thick
     else:
         expected_w = dims.get("width", 42.3)
         expected_h = dims.get("height", 42.3)

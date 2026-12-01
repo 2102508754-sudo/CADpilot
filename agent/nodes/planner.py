@@ -69,28 +69,97 @@ def generate_cad_plan(spec: TaskSpec) -> CADPlan:
         ))
         step_idx += 1
 
+        # Optional triangular stiffening gusset(s)
+        g_count = int(spec.dimensions.get("gusset_count", 0))
+        if g_count > 0:
+            g_size = float(spec.dimensions.get("gusset_size", 20.0))
+            g_thick = float(spec.dimensions.get("gusset_thickness", thickness))
+            for g_idx in range(1, g_count + 1):
+                steps.append(PlanStep(
+                    step_index=step_idx,
+                    tool="create_sketch",
+                    params={
+                        "plane": "xz",
+                        "shapes": [{
+                            "type": "polygon",
+                            "points": [
+                                [thickness, thickness],
+                                [thickness + g_size, thickness],
+                                [thickness, thickness + g_size],
+                            ],
+                        }],
+                    },
+                    description=f"Create triangular gusset #{g_idx} sketch ({g_size}mm x {g_size}mm)"
+                ))
+                step_idx += 1
+                steps.append(PlanStep(
+                    step_index=step_idx,
+                    tool="extrude_profile",
+                    params={"profile_id": "all", "distance": g_thick, "operation": "join"},
+                    description=f"Extrude and join gusset #{g_idx} by {g_thick}mm"
+                ))
+                step_idx += 1
+
     elif spec.part_type == "standoff":
-        od = spec.dimensions.get("outer_diameter", spec.dimensions.get("diameter", 10.0))
-        height = spec.dimensions.get("height", spec.dimensions.get("thickness", 15.0))
+        if "base_diameter" in spec.dimensions and "boss_diameter" in spec.dimensions:
+            base_d = spec.dimensions["base_diameter"]
+            base_h = spec.dimensions["base_height"]
+            boss_d = spec.dimensions["boss_diameter"]
+            boss_h = spec.dimensions["boss_height"]
 
-        steps.append(PlanStep(
-            step_index=step_idx,
-            tool="create_sketch",
-            params={
-                "plane": "xy",
-                "shapes": [{"type": "circle", "center": [0.0, 0.0], "diameter": od}]
-            },
-            description=f"Create base circular sketch for standoff (dia {od}mm)"
-        ))
-        step_idx += 1
+            steps.append(PlanStep(
+                step_index=step_idx,
+                tool="create_sketch",
+                params={"plane": "xy", "shapes": [{"type": "circle", "center": [0.0, 0.0], "diameter": base_d}]},
+                description=f"Create base collar sketch for standoff (dia {base_d}mm)"
+            ))
+            step_idx += 1
 
-        steps.append(PlanStep(
-            step_index=step_idx,
-            tool="extrude_profile",
-            params={"profile_id": "all", "distance": height, "operation": "new_body"},
-            description=f"Extrude standoff cylinder by {height}mm"
-        ))
-        step_idx += 1
+            steps.append(PlanStep(
+                step_index=step_idx,
+                tool="extrude_profile",
+                params={"profile_id": "all", "distance": base_h, "operation": "new_body"},
+                description=f"Extrude base collar by {base_h}mm"
+            ))
+            step_idx += 1
+
+            steps.append(PlanStep(
+                step_index=step_idx,
+                tool="create_sketch",
+                params={"plane": "top", "shapes": [{"type": "circle", "center": [0.0, 0.0], "diameter": boss_d}]},
+                description=f"Create upper boss sketch (dia {boss_d}mm)"
+            ))
+            step_idx += 1
+
+            steps.append(PlanStep(
+                step_index=step_idx,
+                tool="extrude_profile",
+                params={"profile_id": "all", "distance": boss_h, "operation": "join"},
+                description=f"Extrude and join upper boss by {boss_h}mm"
+            ))
+            step_idx += 1
+        else:
+            od = spec.dimensions.get("outer_diameter", spec.dimensions.get("diameter", 10.0))
+            height = spec.dimensions.get("height", spec.dimensions.get("thickness", 15.0))
+
+            steps.append(PlanStep(
+                step_index=step_idx,
+                tool="create_sketch",
+                params={
+                    "plane": "xy",
+                    "shapes": [{"type": "circle", "center": [0.0, 0.0], "diameter": od}]
+                },
+                description=f"Create base circular sketch for standoff (dia {od}mm)"
+            ))
+            step_idx += 1
+
+            steps.append(PlanStep(
+                step_index=step_idx,
+                tool="extrude_profile",
+                params={"profile_id": "all", "distance": height, "operation": "new_body"},
+                description=f"Extrude standoff cylinder by {height}mm"
+            ))
+            step_idx += 1
 
     else:
         # Default mounting plate (rectangular or circular)

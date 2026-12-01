@@ -138,6 +138,17 @@ class TestValidationRules(unittest.TestCase):
         self.assertEqual(res11.execution_status, "pending_phase5")
         self.assertFalse(res11.validation_passed)
 
+    def test_11_full_30_prompt_end_to_end_coherence(self):
+        from benchmarks import load_prompts
+        prompts = load_prompts()
+        self.assertEqual(len(prompts), 30)
+        for p in prompts:
+            res = run_benchmark_prompt(p, endpoint_url="mock", force_execute=True)
+            self.assertTrue(
+                res.validation_passed,
+                f"{res.prompt_id} ({res.part_family}) failed: {res.validation_report.get('errors')}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

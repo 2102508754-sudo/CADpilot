@@ -190,20 +190,11 @@ def run_benchmark_prompt(
 
     brep_result = final_output.get("brep")
     engine = ValidationEngine()
-    report = engine.validate(brep_result, expected_outcome)
+    # L-bracket prompts specify hole counts/diameters rather than explicit [x, y] coordinates
+    check_hole_geom = part_family != "l_bracket"
+    report = engine.validate(brep_result, expected_outcome, check_hole_geometries=check_hole_geom)
 
     notes = ""
-    if (
-        endpoint_url == "mock"
-        and expected_outcome.get("shape_type") == "circle"
-        and not report.passed
-    ):
-        note = (
-            "Note: MockBridge SimulatedCADState.extrude approximates circular base volume "
-            "using bounding-box area (d*d*t) rather than pi*r^2*t."
-        )
-        report.warnings.append(note)
-        notes = note
 
     return BenchmarkRunResult(
         prompt_id=pid,

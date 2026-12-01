@@ -622,12 +622,13 @@ class ValidationEngine:
             if not hole_geom_rule.passed:
                 errors.append(hole_geom_rule.message)
 
-        # 5. Edge Clearance Validation
-        if check_edge_clearance and geom.cylindrical_features and geom.bounding_box_dimensions_mm:
+        # 5. Edge Clearance Validation (skip leg-local coordinate systems on L-profiles)
+        shape_type = str(expected_outcome.get("shape_type", "rectangle"))
+        if check_edge_clearance and shape_type != "l_profile" and geom.cylindrical_features and geom.bounding_box_dimensions_mm:
             clearance_rule = validate_edge_clearance(
                 cylindrical_features=geom.cylindrical_features,
                 bounding_box_dims_mm=geom.bounding_box_dimensions_mm,
-                shape_type=str(expected_outcome.get("shape_type", "rectangle")),
+                shape_type=shape_type,
             )
             rules.append(clearance_rule)
             if not clearance_rule.passed:

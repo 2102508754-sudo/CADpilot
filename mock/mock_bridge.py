@@ -28,6 +28,7 @@ class SimulatedCADState:
         self.sketch_counter = 0
         self.feature_counter = 0
         self.body_counter = 0
+        self.base_thickness_mm = 0.0
         self.bounding_box = {
             "min": [0.0, 0.0, 0.0],
             "max": [0.0, 0.0, 0.0],
@@ -154,9 +155,16 @@ class SimulatedCADState:
         elif sk_plane == "yz":
             new_min = [0.0, min_x, min_y]
             new_max = [round(distance_mm, 2), max_x, max_y]
+        elif sk_plane == "top" and self.bodies:
+            z0 = self.bounding_box["max"][2]
+            new_min = [min_x, min_y, z0]
+            new_max = [max_x, max_y, round(z0 + distance_mm, 2)]
         else:
             new_min = [min_x, min_y, 0.0]
             new_max = [max_x, max_y, round(distance_mm, 2)]
+
+        if operation != "join":
+            self.base_thickness_mm = abs(distance_mm)
 
         new_area = target_sk["total_area"] if target_sk and target_sk.get("total_area", 0) > 0 else (max_x - min_x) * (max_y - min_y)
         added_vol = abs(new_area * distance_mm)
@@ -227,7 +235,14 @@ class SimulatedCADState:
                     f"Move hole center inside [{bmin[0] + r}, {bmax[0] - r}] x [{bmin[1] + r}, {bmax[1] - r}] or reduce diameter."
                 )
 
-        hole_vol = math.pi * (r ** 2) * self.bounding_box["dimensions"][2]
+        if isinstance(depth, (int, float)):
+            eff_depth = min(float(depth), self.bounding_box["dimensions"][2])
+        elif str(face).lower() in ("vertical", "horizontal", "xz", "yz") and self.base_thickness_mm > 0:
+            eff_depth = self.base_thickness_mm
+        else:
+            eff_depth = self.bounding_box["dimensions"][2]
+
+        hole_vol = math.pi * (r ** 2) * eff_depth
         body["volume_mm3"] = round(max(0.0, body["volume_mm3"] - hole_vol), 2)
         body["face_count"] += 1  # Cylindrical inside face
 
