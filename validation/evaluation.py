@@ -62,7 +62,7 @@ def run_oneshot_baseline_prompt(
     expected_outcome = dict(prompt_entry.get("expected_outcome", {}))
 
     if readiness == "phase5_pending" and not force_execute:
-        msg = f"Prompt {pid} ({part_family}) is pending Phase 5 agent support."
+        msg = f"Prompt {pid} ({part_family}) was skipped because it has the dataset’s Phase 5 pending label."
         return BenchmarkRunResult(
             prompt_id=pid,
             title=title,
@@ -246,7 +246,7 @@ def run_comparative_evaluation(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="CADPilot Comparative Benchmark Evaluation")
-    parser.add_argument("--url", default="mock", help="Bridge endpoint ('mock' or HTTP URL)")
+    parser.add_argument("--url", choices=("mock",), default="mock", help="Offline mock evaluation")
     parser.add_argument("--output", default=None, help="Optional path to write JSON report")
     args = parser.parse_args()
 

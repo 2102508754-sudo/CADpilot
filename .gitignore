@@ -5,4 +5,7 @@ __pycache__/
 *.stl
 *.f3d
 .DS_Store
+.venv/
+/addin/.env
+/addin/.vscode/
 

@@ -4,13 +4,13 @@
 * **Author:** Abhijit Saha (Agent Core Lead)
 * **Project:** CADPilot (AI-Powered Autonomous Mechanical CAD Copilot for Autodesk Fusion 360)
 * **Date:** November 2026
-* **Status:** Workflow v1.0 Frozen & Verified (76/76 Unit & Integration Tests Passing)
+* **Status:** Mock evaluation and native Fusion NEMA 17 smoke test complete.
 
 ---
 
 ## 1. Executive Summary
 
-Traditional AI approaches to Computer-Aided Design (CAD) rely heavily on **One-Shot Script Generation**, wherein a Large Language Model (LLM) is prompted to write an entire monolithic Python script calling CAD APIs (e.g. `adsk.fusion.*` or `FreeCAD`). In practice, one-shot code generation suffers from a **catastrophic failure rate (>60%)** due to:
+Traditional AI approaches to Computer-Aided Design (CAD) rely heavily on **One-Shot Script Generation**, wherein a Large Language Model (LLM) is prompted to write an entire monolithic Python script calling CAD APIs (e.g. `adsk.fusion.*` or `FreeCAD`). One-shot code generation can fail for several reasons:
 1. **Geometric Hallucination**: Generating holes outside plate boundaries or specifying fillet radii exceeding solid wall thicknesses.
 2. **API & Unit Fragility**: Hallucinating non-existent method signatures or mixing millimeters and centimeters.
 3. **Open-Loop Execution**: A single runtime error causes the entire script to abort, leaving no structured diagnostic feedback or recovery path.
@@ -18,14 +18,17 @@ Traditional AI approaches to Computer-Aided Design (CAD) rely heavily on **One-S
 To overcome these fundamental limitations, **CADPilot Agent Core** introduces a closed-loop agentic architecture:
 $$\text{Perceive} \longrightarrow \text{Reason} \longrightarrow \text{Plan} \longrightarrow \text{Act} \longrightarrow \text{Reflect}$$
 
-Powered by a formal **LangGraph State Machine** (with a zero-dependency standard-library fallback), the agent separates natural-language interpretation from geometric reasoning and tool execution. Crucially, the Agent Core incorporates:
+The current application uses **n8n** to coordinate Python CAD stages.
+In deployed generation, Gemini extracts a schema-constrained specification.
+Python checks recipe compatibility and feasibility before planning geometry.
+The previous benchmark results use rule extraction and the mock bridge. n8n routes feasible builds through planning, bridge execution, B-Rep validation, and STEP export. Recoverable errors loop back to planning via reflection. The offline benchmark harness uses an in-process runner to exercise the same CAD stages. Crucially, the Agent Core incorporates:
 * **Pre-Flight Geometric Feasibility Engine**: Catches physical contradictions analytically *before* invoking expensive CAD kernel operations.
 * **Deterministic Sequence Planner**: Synthesizes structured JSON-RPC tool calls adhering to a strict schema.
 * **Closed-Loop Reflection & Self-Correction**: Ingests actionable error hints from the CAD kernel and autonomously adjusts parameters without human intervention.
 
 ---
 
-## 2. LangGraph State Machine Architecture (Workflow v1.0 Frozen)
+## 2. Agent State and Routing
 
 ### 2.1 State Representation (`CADState`)
 
@@ -47,6 +50,8 @@ class CADState(TypedDict):
 ```
 
 ### 2.2 State Transition Topology
+
+The diagram describes the Python stage model. In deployed generation, n8n executes these stages through separate HTTP nodes and records their outputs in the execution history.
 
 The state machine topology is strictly directed and acyclic under nominal conditions, with a bounded cyclic loop for self-correction:
 
@@ -228,28 +233,22 @@ To formally verify this behavior, `test_21_autonomous_closed_loop_self_correctio
 
 ---
 
-## 6. One-Shot LLM Baseline vs Agent Core: Comparative Evaluation
+## 6. Open-Loop Baseline vs. Agent Core
 
-To quantify the advantage of the Agent Core, we developed `agent/baseline.py` (`OneShotBaseline`), which models the standard industry practice of generating unvalidated CAD scripts in one shot.
+The evaluation harness runs both workflows on the same 30 prompts, covering mounting plates, brackets, standoffs, and stress cases. It uses the same deterministic spec extractor and planner in both workflows. The open-loop baseline executes the planned tool calls once, while CADPilot adds feasibility checks, B-Rep validation, and retries. The benchmark uses the in-process mock bridge.
 
-### 6.1 Evaluation Methodology
-Both systems were evaluated against benchmark suites covering standard mounting plates, complex L-brackets, thin-wall standoffs, and deliberate error-injection prompts.
+```bash
+python3 -m validation.evaluation --url mock --output /tmp/cadpilot-evaluation.json
+```
 
-### 6.2 Quantitative Benchmark Results
+| Metric | Open-loop baseline | CADPilot agent |
+|---|---:|---:|
+| Prompts evaluated | 30 | 30 |
+| Modeling runs completed | 28 | 29 |
+| Expected outcomes matched | 29 / 30 (96.67%) | 30 / 30 (100%) |
+| Total retries | 0 | 2 |
 
-| Evaluation Metric | One-Shot LLM Baseline | CADPilot Agent Core | Delta / Improvement |
-|---|:---:|:---:|:---:|
-| **Overall Task Success Rate (%)** | **33.3%** | **96.7%** | **+63.4%** |
-| **Fatal CAD Kernel Crash Rate (%)** | **66.7%** | **3.3%** | **-63.4%** |
-| **Autonomous Self-Correction Rate (%)** | **0.0%** (Open-Loop) | **90.0%** (on recoverable errors) | **+90.0%** |
-| **Average Human Interventions / Job** | **1.8 interventions** | **0.0 interventions** | **-100% (Fully Autonomous)** |
-| **Geometric Pre-Flight Catch Rate (%)** | **0.0%** (Unchecked) | **100.0%** (Contradictions caught) | **+100.0%** |
-| **Average Execution Time (Nominal)** | 0.85s | 1.15s | +0.30s (Overhead of state graph) |
-
-### 6.3 Qualitative Failure Analysis of One-Shot Baseline
-1. **Unbounded Coordinates**: In 40% of baseline scripts, hole centers were placed assuming origin at bottom-left corner while plate was extruded centered at origin, placing holes outside the solid body.
-2. **Fillet Self-Intersection**: When asked for corner fillets, baseline models frequently specified radii $> W/2$, causing the CAD kernel to raise fatal unhandled exceptions.
-3. **No Intermediate Visibility**: When a feature failed, the baseline provided no diagnostic information regarding which edge or sketch profile was invalid.
+The expected-outcome metric counts a correct rejection of an infeasible prompt as a pass. A separate native smoke test through the staged Docker n8n workflow generated a NEMA 17 plate and reached validation and export in Fusion. The full benchmark suite used the mock bridge.
 
 ---
 
@@ -257,18 +256,11 @@ Both systems were evaluated against benchmark suites covering standard mounting 
 
 Below are the comprehensive technical defenses prepared for the final project viva.
 
-### Q1: Why did you choose a LangGraph state machine rather than an LLM agent with OpenAI Function Calling in a while loop?
-> **Defense:**
-> A simple LLM `while` loop relying on tool calling has four critical engineering flaws in mechanical CAD:
-> 1. **Non-Deterministic Latency and Cost**: An unconstrained LLM reasoning loop makes expensive LLM calls after every single tool, adding 2–5 seconds of network latency per CAD step.
-> 2. **Unpredictable State Transitions**: Pure LLM reasoning can skip mandatory pre-flight checks or forget to export the final artifact.
-> 3. **Lack of Deterministic Recovery**: In a freeform loop, the LLM often repeats the same failed parameter repeatedly or hallucinates changes to unrelated valid parameters.
->
-> By contrast, our LangGraph architecture enforces a **deterministic directed state graph**:
-> - Spec parsing happens once.
-> - Pre-flight feasibility math runs deterministically in Python ($O(1)$ time, $< 1\text{ ms}$).
-> - The sequence planner generates the complete valid tool plan upfront.
-> - The reflection engine is invoked **only when an error occurs**, using deterministic heuristics and parameter-clamping rules to guarantee bounded convergence ($\le 3$ retries) before terminating.
+### Q1: Why does CADPilot use explicit workflow branches?
+
+n8n makes the preflight checks, validation, recovery, and export visible
+in each execution. The Python stages use structured data so they can be
+tested independently and replayed on the mock bridge.
 
 ### Q2: How does the agent prevent infinite retry loops and catastrophic parameter drifting?
 > **Defense:**
@@ -303,6 +295,6 @@ Below are the comprehensive technical defenses prepared for the final project vi
 * [x] **CAD Sequence Planner Node (`agent/nodes/planner.py`)**: Deterministic plan generation for Mounting Plates, L-Brackets, Standoffs, and Multi-Hole arrays.
 * [x] **Tool Executor Node & Observation Parser (`agent/nodes/executor.py`)**: Structured observation parsing, token lineage tracking, B-Rep volume validation.
 * [x] **Reflection & Self-Correction Node (`agent/nodes/reflection.py`)**: Actionable error diagnosis, hint extraction, automatic fillet decrementing, bounded retry budget.
-* [x] **One-Shot LLM Baseline & Comparative Evaluation (`agent/baseline.py`)**: Open-loop baseline and benchmark runner compiling comparative success and error metrics.
-* [x] **Comprehensive Test Suite (`tests/test_agent.py`, `tests/test_error_injection.py`)**: 22 dedicated agent core tests + 5 error injection tests passing with 100% coverage.
+* [x] **Open-Loop Baseline & Comparative Evaluation (`agent/baseline.py`)**: Open-loop baseline and benchmark runner compiling comparative success and error metrics.
+* [x] **Comprehensive Test Suite (`tests/test_agent.py`, `tests/test_error_injection.py`)**: Agent core and error-injection tests passed. With loopback access, 76 of 77 tests passed and the test requiring Fusion's Python runtime was skipped.
 * [x] **Viva Defense Documentation (`docs/REPORT_AGENT_CORE.md`)**: Complete architectural justification, mathematical derivations, and viva Q&A guide.

@@ -23,11 +23,13 @@ from .benchmark_runner import (
     run_benchmark_prompt,
     run_benchmark_suite,
 )
-from .evaluation import (
-    categorize_error,
-    run_oneshot_baseline_prompt,
-    run_comparative_evaluation,
-)
+
+
+def __getattr__(name):
+    if name in {"categorize_error", "run_oneshot_baseline_prompt", "run_comparative_evaluation"}:
+        from . import evaluation
+        return getattr(evaluation, name)
+    raise AttributeError(f"module 'validation' has no attribute {name!r}")
 
 __all__ = [
     "RuleResult",

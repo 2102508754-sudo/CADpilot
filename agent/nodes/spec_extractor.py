@@ -1,14 +1,13 @@
 """LangGraph Node 1: Spec Extractor.
 
 Translates natural language user prompts and mechanical specifications into
-a structured, validated TaskSpec. Supports both high-precision rule-based
-extraction for standard CAD parts (NEMA 17/23, mounting plates, circular flanges,
-linear arrays, PCD bolt circles, symmetric bolt patterns) and LLM-assisted extraction.
+a structured TaskSpec using deterministic rules for supported plates,
+brackets, standoffs, and hole patterns.
 """
 
 import re
 import math
-from typing import Dict, Any, List, Optional, Callable
+from typing import Dict, Any, List, Callable
 from agent.state import CADState, TaskSpec, HoleSpec, FilletSpec, ExportSpec
 
 
@@ -447,7 +446,9 @@ def extract_spec_from_text(prompt: str) -> TaskSpec:
     return spec
 
 
-def spec_extractor_node(state: CADState, llm_callable: Optional[Callable[[str], str]] = None) -> CADState:
+def spec_extractor_node(
+    state: CADState, extractor: Callable[[str], TaskSpec] = extract_spec_from_text
+) -> CADState:
     """LangGraph node: transforms prompt into structured TaskSpec.
 
     Updates:
@@ -461,7 +462,9 @@ def spec_extractor_node(state: CADState, llm_callable: Optional[Callable[[str], 
         return state
 
     try:
-        spec = extract_spec_from_text(prompt)
+        spec = extractor(prompt)
+        if export_path := state.get("export_path_override"):
+            spec.export = ExportSpec(format="step", output_path=export_path)
         state["spec"] = spec.to_dict()
         state["status"] = "checking"
     except Exception as e:

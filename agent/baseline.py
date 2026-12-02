@@ -1,9 +1,4 @@
-"""One-Shot LLM Baseline & Comparative Evaluation Harness.
-
-Implements Abhijit Saha's Phase 6 deliverables (Nov 23 - Nov 24):
-1. One-Shot LLM Baseline execution (generating direct tool calls without pre-flight checks or reflection).
-2. Comparative Evaluation compiling Success Rate, Fatal Error Rate, and Human Interventions.
-"""
+"""Open-loop baseline and comparative evaluation for the deterministic CAD planner."""
 
 import time
 from typing import Dict, Any, List, Optional

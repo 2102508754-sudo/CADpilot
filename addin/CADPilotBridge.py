@@ -150,16 +150,3 @@ def stop(context):
 
     except Exception:
         log_to_palette(f"Error stopping CADPilot Bridge:\n{traceback.format_exc()}")
-
-
-if __name__ == "__main__":
-    # Allows running standalone for testing
-    import time
-    print("Running CADPilotBridge in standalone test mode...")
-    run(None)
-    try:
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        stop(None)
-

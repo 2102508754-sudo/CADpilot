@@ -83,8 +83,7 @@ def run_benchmark_prompt(
 
     if readiness == "phase5_pending" and not force_execute:
         msg = (
-            f"Prompt {pid} ({part_family}) targets Phase 5 part-family support "
-            "(L-bracket / standoff planner & bridge extensions) which is not yet implemented."
+            f"Prompt {pid} ({part_family}) was skipped because it has the dataset’s Phase 5 pending label."
         )
         pending_report = ValidationReport(
             passed=False,

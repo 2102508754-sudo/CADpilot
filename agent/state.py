@@ -338,6 +338,7 @@ class CADState(TypedDict, total=False):
     validation metrics, self-correction reflection tracking, and final execution summary.
     """
     prompt: str
+    export_path_override: str
     spec: Dict[str, Any]
     feasibility: Dict[str, Any]
     plan: Dict[str, Any]

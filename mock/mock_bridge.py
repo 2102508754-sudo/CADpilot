@@ -10,7 +10,6 @@ import json
 import os
 import sys
 import time
-import argparse
 from typing import Dict, Any, List, Optional
 import math
 
@@ -504,28 +503,3 @@ class MockBridgeHTTPHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(body)
-
-
-def run_mock_server(host: str = "127.0.0.1", port: int = 9090):
-    server = http.server.HTTPServer((host, port), MockBridgeHTTPHandler)
-    print(f"============================================================")
-    print(f"  CADPilot Standalone Mock Bridge Server")
-    print(f"  Listening on: http://{host}:{port}")
-    print(f"  Contract: JSON-RPC 2.0 (Strict)")
-    print(f"  Ready for Abhijit (Agent Core) & Bibhukesh (Validation)")
-    print(f"============================================================")
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print("\nStopping Mock Bridge Server...")
-        server.server_close()
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="CADPilot Mock Bridge Server")
-    parser.add_argument("--host", default="127.0.0.1", help="Host interface (default: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=9090, help="Port (default: 9090)")
-    args = parser.parse_args()
-
-    run_mock_server(args.host, args.port)
-

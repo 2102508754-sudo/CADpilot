@@ -150,7 +150,21 @@ def cut_hole(params: Dict[str, Any]) -> Dict[str, Any]:
 
     ext_input = extrudes.createInput(hole_prof, adsk.fusion.FeatureOperations.CutFeatureOperation)
     if depth_val == "through":
-        ext_input.setAllExtent(adsk.fusion.ExtentDirections.SymmetricExtentDirection)
+        extent = adsk.fusion.ThroughAllExtentDefinition.create()
+        if isinstance(sketch_target, adsk.fusion.BRepFace):
+            extent_set = ext_input.setOneSideExtent(
+                extent, adsk.fusion.ExtentDirections.NegativeExtentDirection
+            )
+        else:
+            extent_set = ext_input.setTwoSidesExtent(
+                extent, adsk.fusion.ThroughAllExtentDefinition.create()
+            )
+        if not extent_set:
+            raise GeometryError(
+                message="Fusion could not configure the through-all hole cut.",
+                hint="Select a planar face on the target body and check the hole position.",
+                tool="cut_hole"
+            )
     else:
         d_cm = abs(mm_to_cm(float(depth_val)))
         # Sketching on a BRepFace extrudes into body along -normal; construction plane uses symmetric cut

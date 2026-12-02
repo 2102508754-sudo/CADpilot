@@ -1,17 +1,31 @@
 # CADPilot Bridge: Architecture & Technical Foundations
 
+## n8n generation path
+
+The Streamlit prompt form and Python client POST to the n8n webhook on port
+5678. n8n owns sequencing and branches through specification extraction,
+feasibility, planning, execution, geometry validation, reflection, and STEP
+export. Individual HTTP Request nodes call the Python stage API on port
+8765. The API keeps one active job and checks the bridge mode before running
+any CAD operations. The extraction stage calls the Google Gemini API with
+a JSON schema and converts the reply into a typed part specification. The
+feasibility and planning stages enforce the supported geometry rules. The
+service owns export paths, and the Gemini key is supplied through its
+environment. The Fusion bridge on port 9090 executes modeling tools on
+Fusion's main thread. The mock bridge simulates tool results.
+
 ## 1. The Main-Thread Concurrency Model
 
 ### The Problem
 Autodesk Fusion 360's internal modeling engine (ASM / ShapeManager) is strictly single-threaded. Calling `adsk.fusion.*` APIs from any thread other than Fusion's main UI thread triggers:
 `RuntimeError: 2 : InternalValidationError : ...` or an outright crash.
 
-However, an AI agent operates outside Fusion and communicates via network requests. If the network server runs on the main thread, Fusion will lock up and block incoming socket connections while modeling or running modal dialogs.
+The CADPilot service operates outside Fusion and communicates via network requests. If the network server runs on the main thread, Fusion will lock up and block incoming socket connections while modeling or running modal dialogs.
 
 ### The Solution: Background Server + `CustomEvent` Handshake
 ```
  +------------------+                +-------------------------+
- |   LangGraph AI   |                |     Autodesk Fusion     |
+ |   CADPilot       |                |     Autodesk Fusion     |
  |   Agent Client   |                |                         |
  +--------+---------+                +------------+------------+
           |                                       |
@@ -50,7 +64,7 @@ However, an AI agent operates outside Fusion and communicates via network reques
           | 6. Return HTTP 200 (JSON-RPC response)
           v
  +--------+---------+
- |   LangGraph AI   |
+ |   CADPilot       |
  |   Agent Client   |
  +------------------+
 ```
@@ -92,5 +106,5 @@ Mixing units across various endpoints is one of the most common causes of silent
 > 3. The agent can adjust parameters dynamically based on actual geometric state rather than hallucinated coordinates.
 
 ### Q3: How do errors become useful feedback for retries?
-> **Answer:** Raw Fusion errors (`RuntimeError: 2 : InternalValidationError`) contain zero actionable geometric reasoning for an LLM. Our bridge catches native exceptions and translates them into structured JSON-RPC errors with a dedicated `data.hint` property (e.g., *"Fillet radius 5mm exceeds adjacent wall thickness 2mm. Recommended radius: <= 1.0mm"*). LangGraph feeds this hint directly back into the LLM prompt, enabling closed-loop geometric self-correction.
+> **Answer:** Raw Fusion errors (`RuntimeError: 2 : InternalValidationError`) contain zero actionable geometric reasoning for an LLM. Our bridge catches native exceptions and translates them into structured JSON-RPC errors with a dedicated `data.hint` property (e.g., *"Fillet radius 5mm exceeds adjacent wall thickness 2mm. Recommended radius: <= 1.0mm"*). The Python reflection stage uses the hint to adjust supported parameters, and n8n routes recoverable states back to planning.
 

@@ -14,6 +14,8 @@ import math
 from typing import Dict, Any, List, Tuple
 from agent.state import CADState, TaskSpec, FeasibilityReport, HoleSpec
 
+MAX_RECTANGULAR_EDGE_MM = 10_000
+
 
 def check_geometric_feasibility(spec: TaskSpec) -> FeasibilityReport:
     """Evaluates geometric feasibility and generates actionable remediation hints."""
@@ -79,6 +81,9 @@ def check_geometric_feasibility(spec: TaskSpec) -> FeasibilityReport:
         if height <= 0.0:
             errors.append(f"Invalid plate height: {height}mm (must be > 0.0mm).")
             hints.append("Set height to a positive value (e.g. >= 10.0mm).")
+        if max(width, height, thickness) > MAX_RECTANGULAR_EDGE_MM:
+            errors.append("Rectangular solids are limited to 10 m (10,000 mm) per side.")
+            hints.append("Specify all three sides at or below 10 m.")
         half_w = width / 2.0
         half_h = height / 2.0
 
