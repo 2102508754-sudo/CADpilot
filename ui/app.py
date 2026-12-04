@@ -11,19 +11,23 @@ if _repo_root not in sys.path:
 import streamlit as st
 
 from agent.n8n_client import DEFAULT_WEBHOOK, submit_prompt
-
-DEFAULT_CAD_PROMPT = (
-    "Create a 42.3mm NEMA 17 mount plate with 4mm thickness, a 22mm center hole, "
-    "four M3 holes spaced 31mm apart, and 1mm fillets."
-)
+from benchmarks.loader import load_prompts
+from ui.wireframe import format_prompt_label
 
 
 def render_n8n_generation() -> None:
     st.title("Generate CAD with n8n")
     st.caption("The running CADPilot backend determines whether the export uses Fusion or the mock bridge.")
     webhook = st.text_input("n8n webhook URL", value=DEFAULT_WEBHOOK)
+    benchmarks = {format_prompt_label(entry): entry["prompt"] for entry in load_prompts()}
+    custom_option = "Custom prompt"
+    selection = st.selectbox("Model to generate", [*benchmarks, custom_option])
     with st.form("n8n_generation"):
-        prompt = st.text_area("CAD prompt", value=DEFAULT_CAD_PROMPT, height=110)
+        if selection == custom_option:
+            prompt = st.text_area("CAD prompt", height=110)
+        else:
+            prompt = benchmarks[selection]
+            st.text_area("CAD prompt", value=prompt, height=110, disabled=True)
         st.caption("For Fusion runs, use a disposable design. Generation resets the active design.")
         submitted = st.form_submit_button("Generate model", type="primary")
     if submitted:

@@ -60,7 +60,8 @@ python3 -m venv .venv
 .venv/bin/python -m streamlit run ui/app.py --server.address 127.0.0.1
 ```
 
-Open [localhost:8501](http://localhost:8501), enter a prompt, and click **Generate model**. The dashboard
+Open [localhost:8501](http://localhost:8501), select a benchmark model or choose
+**Custom prompt**, and click **Generate model**. The dashboard
 shows the extraction provider/model, bridge mode, validation, and export path.
 
 **Terminal.** The client calls the same published webhook:
