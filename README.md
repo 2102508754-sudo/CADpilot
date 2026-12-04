@@ -24,20 +24,17 @@ then save and publish. Unpublish any older CADPilot workflow using the same
 ### 2. Start the Python CAD service
 
 Create a [Gemini API key](https://aistudio.google.com/apikey) in a Google
-AI Studio free-tier project. Free-tier usage is subject to project limits. From the repository, enter the key at the hidden
-prompt in macOS Terminal (zsh), then start the service:
+AI Studio free-tier project. Free-tier usage is subject to project limits.
+In the repository root, open or create `.env` and paste your key after
+`GEMINI_API_KEY=`. Git ignores this file. Then start the service:
 
 ```zsh
-read -rs 'GEMINI_API_KEY?Gemini API key: '
-export GEMINI_API_KEY
-echo
 python3 -m agent.n8n_service --bridge mock
 ```
 
 The default is Gemini extraction using `gemini-3.1-flash-lite`. Set
-`GEMINI_MODEL` in the service environment to override the model. The key
-stays in the Python process environment. The workflow export and Streamlit
-settings contain no credentials. The existing n8n workflow calls the same
+`GEMINI_MODEL` in the service environment to override the model. An exported
+`GEMINI_API_KEY` takes precedence over the value in `.env`. The existing n8n workflow calls the same
 extraction endpoint and needs no reimport.
 
 To reproduce the offline workflow without API calls, start the service with

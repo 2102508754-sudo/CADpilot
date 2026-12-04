@@ -187,6 +187,28 @@ class CADRequestHandler(BaseHTTPRequestHandler):
         })
 
 
+def gemini_api_key() -> str:
+    """Read the key from the environment or the repository's local .env."""
+    api_key = os.getenv("GEMINI_API_KEY")
+    if api_key is not None:
+        return api_key.strip()
+
+    env_path = Path(__file__).resolve().parents[1] / ".env"
+    try:
+        contents = env_path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return ""
+
+    for line in contents.splitlines():
+        name, separator, value = line.partition("=")
+        if separator and name.strip() == "GEMINI_API_KEY":
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                return value[1:-1].strip()
+            return value
+    return ""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bridge", choices=("mock", "fusion"), default="mock")
@@ -197,10 +219,10 @@ def main():
     args = parser.parse_args()
     extractor = None
     if args.extractor == "gemini":
-        api_key = os.getenv("GEMINI_API_KEY", "").strip()
+        api_key = gemini_api_key()
         model = os.getenv("GEMINI_MODEL", DEFAULT_MODEL).strip()
         if not api_key:
-            parser.error("Set GEMINI_API_KEY or use --extractor rules for offline tests.")
+            parser.error("Set GEMINI_API_KEY in .env or the environment, or use --extractor rules.")
         if not model:
             parser.error("GEMINI_MODEL cannot be empty.")
         extractor = GeminiExtractor(api_key, model)
